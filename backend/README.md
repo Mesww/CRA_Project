@@ -31,6 +31,11 @@
 $ npm install
 ```
 
+Copy `.env.example` to `.env` and set the PostgreSQL connection values before
+starting the application. The application validates all `POSTGRES_*` values
+and checks the connection during startup. The connection status is available at
+`GET /database/health`.
+
 ## Compile and run the project
 
 ```bash
