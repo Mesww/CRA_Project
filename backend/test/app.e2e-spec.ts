@@ -15,6 +15,9 @@ describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
   const dataSource = {
     isInitialized: true,
+    entityMetadatas: [],
+    options: { type: 'postgres' },
+    getRepository: vi.fn(),
     query: vi.fn(),
     destroy: vi.fn().mockResolvedValue(undefined),
   } as unknown as DataSource;
