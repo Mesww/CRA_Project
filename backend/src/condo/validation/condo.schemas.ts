@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { AttributeDefinition } from '../entities/attribute-definition.entity.js';
+import type { CondoAttributeDefinition } from '../entities/condo-attribute-definition.entity.js';
 import { AttributeValueType } from '../types/condo.types.js';
 
 export const ContactChannelsSchema = z
@@ -11,7 +11,7 @@ export const ContactChannelsSchema = z
   })
   .strict();
 
-export function buildDetailsSchema(defs: AttributeDefinition[]) {
+export function buildDetailsSchema(defs: CondoAttributeDefinition[]) {
   const shape: Record<string, z.ZodType> = {};
   for (const definition of defs) {
     let schema: z.ZodType;

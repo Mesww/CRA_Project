@@ -28,12 +28,13 @@ const INITIAL_ATTRIBUTE_DEFINITIONS = [
   },
 ] as const;
 
-export async function seedAttributeDefinitions(
+async function seedDefinitions(
   queryRunner: QueryRunner,
+  tableName: 'attribute_definitions' | 'condo_attribute_definitions',
 ): Promise<void> {
   for (const definition of INITIAL_ATTRIBUTE_DEFINITIONS) {
     await queryRunner.query(
-      `INSERT INTO attribute_definitions (key, label, value_type, is_filterable)
+      `INSERT INTO ${tableName} (key, label, value_type, is_filterable)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (key) DO UPDATE SET label = EXCLUDED.label,
          value_type = EXCLUDED.value_type, is_filterable = EXCLUDED.is_filterable`,
@@ -45,4 +46,17 @@ export async function seedAttributeDefinitions(
       ],
     );
   }
+}
+
+/** Compatibility entry point used by the immutable initial migration. */
+export async function seedAttributeDefinitions(
+  queryRunner: QueryRunner,
+): Promise<void> {
+  await seedDefinitions(queryRunner, 'attribute_definitions');
+}
+
+export async function seedCondoAttributeDefinitions(
+  queryRunner: QueryRunner,
+): Promise<void> {
+  await seedDefinitions(queryRunner, 'condo_attribute_definitions');
 }

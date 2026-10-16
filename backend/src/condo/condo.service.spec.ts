@@ -1,0 +1,173 @@
+import type { CondoAttributeDefinition } from './entities/condo-attribute-definition.entity.js';
+import type { CondoListing } from './entities/condo-listing.entity.js';
+import { AttributeValueType } from './types/condo.types.js';
+import { CondoService } from './condo.service.js';
+import { expect, describe, it, vi } from 'vitest';
+
+function definition(key: string, valueType: AttributeValueType) {
+  return { key, valueType } as CondoAttributeDefinition;
+}
+
+function makeQueryBuilder() {
+  const calls: Array<{ method: string; args: unknown[] }> = [];
+  const builder = {
+    andWhere: vi.fn((...args: unknown[]) => {
+      calls.push({ method: 'andWhere', args });
+      return builder;
+    }),
+    orderBy: vi.fn((...args: unknown[]) => {
+      calls.push({ method: 'orderBy', args });
+      return builder;
+    }),
+    skip: vi.fn((...args: unknown[]) => {
+      calls.push({ method: 'skip', args });
+      return builder;
+    }),
+    take: vi.fn((...args: unknown[]) => {
+      calls.push({ method: 'take', args });
+      return builder;
+    }),
+    getManyAndCount: vi.fn().mockResolvedValue([[], 0]),
+    calls,
+  };
+  return builder;
+}
+
+function makeService() {
+  const queryBuilder = makeQueryBuilder();
+  const repository = {
+    create: vi.fn((value: unknown) => value),
+    save: vi.fn(async (value: unknown) => value),
+    findOneBy: vi.fn(),
+    delete: vi.fn(),
+    createQueryBuilder: vi.fn(() => queryBuilder),
+  };
+  const definitions = {
+    find: vi.fn().mockResolvedValue([
+      definition('floor', AttributeValueType.NUMBER),
+      definition('furnished', AttributeValueType.BOOLEAN),
+    ]),
+  };
+  return {
+    service: new CondoService(repository as never, definitions as never),
+    repository,
+    definitions,
+    queryBuilder,
+  };
+}
+
+const validBody = {
+  propertyCode: 'C-001',
+  condoName: 'Sukhumvit Place',
+  price: 1000000,
+  size: 40,
+  ownerName: 'Owner',
+};
+
+describe('CondoService', () => {
+  it('creates a listing with entity defaults when optional fields are omitted', async () => {
+    const { service, repository } = makeService();
+    await service.create(validBody);
+
+    expect(repository.create).toHaveBeenCalledWith(validBody);
+    expect(repository.save).toHaveBeenCalledWith(validBody);
+  });
+
+  it('validates dynamic details on create', async () => {
+    const { service } = makeService();
+
+    await expect(
+      service.create({ ...validBody, details: { floor: 'twelve' } }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      service.create({ ...validBody, details: { unknown: true } }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('rejects numeric values outside PostgreSQL integer columns', async () => {
+    const { service } = makeService();
+
+    await expect(
+      service.create({ ...validBody, price: 2_147_483_648 }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      service.findAll({ minPrice: '2147483648' }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('updates only supplied fields and preserves omitted nested objects', async () => {
+    const { service, repository } = makeService();
+    const listing = {
+      ...validBody,
+      id: '9',
+      contactChannels: { phone: '123' },
+      details: { floor: 4 },
+    } as unknown as CondoListing;
+    repository.findOneBy.mockResolvedValue(listing);
+    repository.save.mockImplementation(async (value: unknown) => value);
+
+    const result = await service.update('9', { condoName: 'Updated Place' });
+
+    expect(result.condoName).toBe('Updated Place');
+    expect(result.contactChannels).toEqual({ phone: '123' });
+    expect(result.details).toEqual({ floor: 4 });
+    expect(repository.save).toHaveBeenCalledWith(listing);
+  });
+
+  it('rejects an empty patch, duplicate property codes, and missing listings', async () => {
+    const { service, repository } = makeService();
+    await expect(service.update('1', {})).rejects.toMatchObject({ status: 400 });
+
+    repository.save.mockRejectedValueOnce({ driverError: { code: '23505' } });
+    await expect(service.create(validBody)).rejects.toMatchObject({ status: 409 });
+
+    repository.findOneBy.mockResolvedValue(undefined);
+    await expect(service.findOne('99')).rejects.toMatchObject({ status: 404 });
+    repository.delete.mockResolvedValue({ affected: 0 });
+    await expect(service.remove('99')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('constructs parameterized filters, search, sorting, and bounded pagination', async () => {
+    const { service, queryBuilder } = makeService();
+
+    const result = await service.findAll({
+      propertyCode: 'c-0',
+      search: 'place',
+      minPrice: '10',
+      maxPrice: '20',
+      contactChannels: '{"phone":"123"}',
+      details: '{"floor":4}',
+      sortBy: 'price',
+      sortOrder: 'asc',
+      limit: '10',
+      offset: '5',
+    });
+
+    expect(result).toEqual({ data: [], total: 0, limit: 10, offset: 5 });
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      'listing.contact_channels @> CAST(:contactChannels AS jsonb)',
+      { contactChannels: '{"phone":"123"}' },
+    );
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      'listing.details @> CAST(:details AS jsonb)',
+      { details: '{"floor":4}' },
+    );
+    expect(queryBuilder.orderBy).toHaveBeenCalledWith('listing.price', 'ASC');
+    expect(queryBuilder.take).toHaveBeenCalledWith(10);
+    expect(queryBuilder.skip).toHaveBeenCalledWith(5);
+  });
+
+  it('rejects malformed and out-of-range listing queries', async () => {
+    const { service } = makeService();
+    await expect(service.findAll({ sortBy: 'createdAt' })).rejects.toMatchObject({ status: 400 });
+    await expect(service.findAll({ limit: '101' })).rejects.toMatchObject({ status: 400 });
+    await expect(service.findAll({ minSize: '9', maxSize: '2' })).rejects.toMatchObject({ status: 400 });
+    await expect(service.findAll({ details: '[]' })).rejects.toMatchObject({ status: 400 });
+    await expect(service.findOne('9223372036854775808')).rejects.toMatchObject({
+      status: 400,
+    });
+    await expect(
+      service.findAll({ id: '9223372036854775808' }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+});

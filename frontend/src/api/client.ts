@@ -1,0 +1,137 @@
+import {
+  ApiError,
+  type CondoListQuery,
+  type CondoListResponse,
+  type CondoListing,
+  type CreateCondoRequest,
+  type MarketingTemplateResponse,
+  type UpdateCondoRequest,
+} from './types'
+import { serializeCondoQuery } from './query'
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === 'string'
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+function isObjectOfStrings(value: unknown): value is Record<string, string> {
+  return isRecord(value) && Object.values(value).every(isString)
+}
+
+function isIsoDate(value: unknown): value is string {
+  return isString(value) && value.length > 0 && !Number.isNaN(Date.parse(value))
+}
+
+function isCondoListing(value: unknown): value is CondoListing {
+  if (!isRecord(value)) return false
+  return (
+    isString(value.id) && value.id.length > 0 &&
+    isString(value.propertyCode) && isString(value.condoName) &&
+    isFiniteNumber(value.price) && isFiniteNumber(value.bathrooms) &&
+    isFiniteNumber(value.bedrooms) && isFiniteNumber(value.size) &&
+    isString(value.ownerName) && isObjectOfStrings(value.contactChannels) &&
+    isRecord(value.details) && isIsoDate(value.createdAt) && isIsoDate(value.updatedAt)
+  )
+}
+
+function parseListResponse(value: unknown): CondoListResponse {
+  if (!isRecord(value) || !Array.isArray(value.data) || !value.data.every(isCondoListing)) {
+    throw new ApiError('The listings response has an invalid shape.')
+  }
+  if (
+    !isFiniteNumber(value.total) || !Number.isInteger(value.total) || value.total < 0 ||
+    !isFiniteNumber(value.limit) || !Number.isInteger(value.limit) || value.limit < 1 || value.limit > 100 ||
+    !isFiniteNumber(value.offset) || !Number.isInteger(value.offset) || value.offset < 0
+  ) {
+    throw new ApiError('The listings pagination response has an invalid shape.')
+  }
+  return { data: value.data, total: value.total, limit: value.limit, offset: value.offset }
+}
+
+function parseListingResponse(value: unknown): CondoListing {
+  if (!isCondoListing(value)) throw new ApiError('The listing response has an invalid shape.')
+  return value
+}
+
+function parseMarketingTemplateResponse(value: unknown): MarketingTemplateResponse {
+  if (!isRecord(value) || !isString(value.content) || value.content.trim().length === 0) {
+    throw new ApiError('The marketing-template response has an invalid shape.')
+  }
+  return { content: value.content }
+}
+
+interface RequestOptions {
+  method?: string
+  body?: unknown
+  signal?: AbortSignal
+}
+
+async function request(path: string, options: RequestOptions = {}): Promise<unknown> {
+  const hasBody = options.body !== undefined
+  const headers: HeadersInit | undefined = hasBody ? { 'Content-Type': 'application/json' } : undefined
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: options.method ?? 'GET',
+      headers,
+      body: hasBody ? JSON.stringify(options.body) : undefined,
+      signal: options.signal,
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new ApiError('Unable to reach the condo inventory service.')
+  }
+
+  const text = await response.text()
+  let body: unknown
+  if (text.length > 0) {
+    try {
+      body = JSON.parse(text)
+    } catch {
+      if (response.ok) throw new ApiError('The condo inventory service returned invalid JSON.', response.status)
+    }
+  }
+  if (!response.ok) {
+    const message = isRecord(body) && isString(body.message) ? body.message : `Request failed (${response.status}).`
+    throw new ApiError(message, response.status)
+  }
+  return body
+}
+
+export async function fetchCondos(query: CondoListQuery, signal?: AbortSignal): Promise<CondoListResponse> {
+  return parseListResponse(await request(`/condo?${serializeCondoQuery(query)}`, { signal }))
+}
+
+export async function fetchCondo(id: string, signal?: AbortSignal): Promise<CondoListing> {
+  return parseListingResponse(await request(`/condo/${encodeURIComponent(id)}`, { signal }))
+}
+
+export async function fetchMarketingTemplate(id: string, signal?: AbortSignal): Promise<MarketingTemplateResponse> {
+  return parseMarketingTemplateResponse(await request(`/condo/${encodeURIComponent(id)}/marketing-template`, { signal }))
+}
+
+export async function createCondo(payload: CreateCondoRequest, signal?: AbortSignal): Promise<CondoListing> {
+  return parseListingResponse(await request('/condo', { method: 'POST', body: payload, signal }))
+}
+
+export async function updateCondo(id: string, payload: UpdateCondoRequest, signal?: AbortSignal): Promise<CondoListing> {
+  if (Object.keys(payload).length === 0) throw new ApiError('The condo update payload must not be empty.')
+  return parseListingResponse(await request(`/condo/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload, signal }))
+}
+
+export async function deleteCondo(id: string, signal?: AbortSignal): Promise<void> {
+  await request(`/condo/${encodeURIComponent(id)}`, { method: 'DELETE', signal })
+}
+
+export function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError'
+}

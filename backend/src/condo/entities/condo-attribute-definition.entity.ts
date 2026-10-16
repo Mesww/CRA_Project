@@ -8,13 +8,13 @@ import {
 } from 'typeorm';
 import { AttributeValueType } from '../types/condo.types.js';
 
-@Entity({ name: 'attribute_definitions' })
-@Unique('uq_attribute_definitions_key', ['key'])
+@Entity({ name: 'condo_attribute_definitions' })
+@Unique('uq_condo_attribute_definitions_key', ['key'])
 @Check(
-  'chk_attribute_definitions_value_type',
+  'chk_condo_attribute_definitions_value_type',
   "value_type IN ('string', 'number', 'boolean', 'string_array')",
 )
-export class AttributeDefinition {
+export class CondoAttributeDefinition {
   @PrimaryGeneratedColumn({ type: 'bigint', name: 'id' })
   id!: string;
 

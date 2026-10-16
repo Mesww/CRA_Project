@@ -1,0 +1,91 @@
+import { useEffect, useState } from 'react'
+import { Link as RouterLink, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Alert, Box, Button, Card, CardContent, Chip, Container, Divider, Grid, Snackbar, Stack, Typography } from '@mui/material'
+import { fetchCondo, isAbortError } from '../api/client'
+import type { CondoListing } from '../api/types'
+import { ApiError } from '../api/types'
+import { AppShell } from '../components/AppShell'
+import { ErrorState, LoadingState } from '../components/NoticeState'
+
+function formatPrice(value: number) {
+  return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'THB', maximumFractionDigits: 0 }).format(value)
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+}
+
+function displayValue(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  try { return JSON.stringify(value) } catch { return 'Unavailable' }
+}
+
+export function CondoDetailPage() {
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [listing, setListing] = useState<CondoListing | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<ApiError | null>(null)
+  const successMessage = typeof (location.state as { successMessage?: unknown } | null)?.successMessage === 'string'
+    ? (location.state as { successMessage: string }).successMessage
+    : null
+
+  useEffect(() => {
+    if (!id) return
+    const controller = new AbortController()
+    void Promise.resolve().then(() => {
+      setLoading(true)
+      setError(null)
+      setListing(null)
+      return fetchCondo(id, controller.signal)
+    }).then(setListing).catch((caught: unknown) => {
+      if (!isAbortError(caught)) setError(caught instanceof ApiError ? caught : new ApiError('Unable to load this listing.'))
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [id])
+
+  const backButton = <Button component={RouterLink} to="/condos" sx={{ alignSelf: 'flex-start' }}>← Back to listings</Button>
+
+  return (
+    <AppShell>
+      <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
+        {backButton}
+        {loading ? <LoadingState label="Loading listing…" /> : null}
+        {!loading && error?.status === 404 ? (
+          <Stack spacing={2} sx={{ mt: 5, maxWidth: 600 }}>
+            <Typography variant="h4" component="h1">Listing not found</Typography>
+            <Typography color="text.secondary">The condo with ID “{id}” may have been removed or the link may be incorrect.</Typography>
+            {backButton}
+          </Stack>
+        ) : null}
+        {!loading && error && error.status !== 404 ? <Box sx={{ mt: 3 }}><ErrorState message={error.message} onRetry={() => navigate(0)} /></Box> : null}
+        {!loading && !error && listing ? (
+          <Stack spacing={3} sx={{ mt: 3 }}>
+            <Box>
+              <Typography variant="overline" color="primary.main" sx={{ fontWeight: 700, letterSpacing: '0.12em' }}>{listing.propertyCode}</Typography>
+              <Typography variant="h3" component="h1" sx={{ fontSize: { xs: '2rem', sm: '3rem' }, letterSpacing: '-0.04em' }}>{listing.condoName}</Typography>
+              <Typography variant="h5" color="secondary.main" sx={{ mt: 1, fontWeight: 700 }}>{formatPrice(listing.price)}</Typography>
+            </Box>
+            <Grid container spacing={2}>
+              {([['Bedrooms', listing.bedrooms], ['Bathrooms', listing.bathrooms], ['Size', `${listing.size.toLocaleString()} m²`], ['Owner', listing.ownerName]] as const).map(([label, value]) => (
+                <Grid key={label} size={{ xs: 6, sm: 3 }}><Card sx={{ height: '100%' }}><CardContent><Typography variant="caption" color="text.secondary">{label}</Typography><Typography variant="h6" sx={{ mt: 0.5 }}>{value}</Typography></CardContent></Card></Grid>
+              ))}
+            </Grid>
+            <Card><CardContent sx={{ p: { xs: 2, sm: 3 } }}><Typography variant="h6" gutterBottom>Contact channels</Typography><Divider sx={{ mb: 2 }} />{Object.keys(listing.contactChannels).length ? <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>{Object.entries(listing.contactChannels).map(([channel, value]) => <Chip key={channel} label={`${channel}: ${value}`} variant="outlined" />)}</Stack> : <Typography color="text.secondary">No contact channels provided.</Typography>}</CardContent></Card>
+            <Card><CardContent sx={{ p: { xs: 2, sm: 3 } }}><Typography variant="h6" gutterBottom>Additional details</Typography><Divider sx={{ mb: 2 }} />{Object.keys(listing.details).length ? <Stack spacing={1.5}>{Object.entries(listing.details).map(([key, value]) => <Box key={key} sx={{ display: 'flex', gap: 2, justifyContent: 'space-between', borderBottom: '1px solid', borderColor: 'divider', pb: 1 }}><Typography sx={{ fontWeight: 600 }}>{key}</Typography><Typography color="text.secondary" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>{displayValue(value)}</Typography></Box>)}</Stack> : <Typography color="text.secondary">No additional details provided.</Typography>}</CardContent></Card>
+            <Typography variant="caption" color="text.secondary">Added {formatDate(listing.createdAt)} · Updated {formatDate(listing.updatedAt)}</Typography>
+          </Stack>
+        ) : null}
+      </Container>
+      <Snackbar
+        open={Boolean(successMessage)}
+        autoHideDuration={5000}
+        onClose={() => navigate(location.pathname, { replace: true, state: null })}
+      >
+        <Alert severity="success" variant="filled" onClose={() => navigate(location.pathname, { replace: true, state: null })}>{successMessage}</Alert>
+      </Snackbar>
+    </AppShell>
+  )
+}
