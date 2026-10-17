@@ -191,9 +191,7 @@ export function CondoListPage() {
         <Stack
           direction="row"
           spacing={0.5}
-          alignItems="center"       // จัดกลางแนวตั้ง
-          justifyContent="center"   // จัดกลางแนวนอน
-          sx={{ width: '100%', height: '100%' }}
+          sx={{ width: '100%', height: '100%', alignContent: 'center', alignItems: 'center' }}
           onClick={(event) => event.stopPropagation()}
           onMouseDown={(event) => event.stopPropagation()}
         >
@@ -234,7 +232,7 @@ export function CondoListPage() {
   return (
     <AppShell>
       <Container maxWidth="xl" sx={{ py: { xs: 3, md: 5 } }}>
-          {/* Header */}
+        {/* Header */}
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 3, justifyContent: 'space-between', alignItems: { sm: 'flex-start' } }}>
           <Stack spacing={0.75}>
             <Typography variant="overline" color="primary.main" sx={{ fontWeight: 700, letterSpacing: '0.12em' }}>PROPERTY INVENTORY</Typography>
