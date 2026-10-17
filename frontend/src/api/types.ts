@@ -25,7 +25,13 @@ export interface CondoListing {
   details: CondoDetails
   createdAt: string
   updatedAt: string
+  status?: 'draft' | 'published' | 'archived'
 }
+
+export type StaffRole = 'admin' | 'moderator'
+export interface StaffUser { role: StaffRole; id: string | null; username: string; mustChangePassword: boolean }
+export interface PostTemplate { id: string; key: string; name: string; locale: string; content: string }
+export interface ModeratorAccount { id: string; username: string; active: boolean; mustChangePassword: boolean; createdAt: string; updatedAt: string }
 
 export interface CondoListResponse {
   data: CondoListing[]
@@ -70,6 +76,7 @@ export interface CreateCondoRequest {
 }
 
 export interface UpdateCondoRequest {
+  status?: 'draft' | 'published' | 'archived'
   propertyCode?: string
   condoName?: string
   price?: number

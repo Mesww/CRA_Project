@@ -1,12 +1,12 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
-  type DeleteResult,
   type Repository,
   type SelectQueryBuilder,
 } from 'typeorm';
@@ -28,6 +28,7 @@ const LISTING_FIELDS = new Set([
   'ownerName',
   'contactChannels',
   'details',
+  'status',
 ]);
 
 const SORT_FIELDS = new Set([
@@ -61,6 +62,7 @@ const QUERY_FIELDS = new Set([
   'sortOrder',
   'limit',
   'offset',
+  'status',
 ]);
 
 const RANGE_FIELDS = [
@@ -85,6 +87,7 @@ type ListingInput = Partial<
     | 'ownerName'
     | 'contactChannels'
     | 'details'
+    | 'status'
   >
 >;
 
@@ -101,6 +104,7 @@ export interface CondoListQuery {
   sortOrder: 'ASC' | 'DESC';
   limit: number;
   offset: number;
+  status?: CondoListing['status'];
 }
 
 interface Range {
@@ -133,7 +137,7 @@ export class CondoService {
     }
   }
 
-  async findAll(query: Record<string, unknown>): Promise<{
+  async findAll(query: Record<string, unknown>, staff = false): Promise<{
     data: CondoListing[];
     total: number;
     limit: number;
@@ -141,6 +145,12 @@ export class CondoService {
   }> {
     const parsed = await this.parseListQuery(query);
     const qb = this.listings.createQueryBuilder('listing');
+
+    if (staff) {
+      if (parsed.status !== undefined) qb.andWhere('listing.status = :status', { status: parsed.status });
+    } else {
+      qb.andWhere("listing.status = 'published'");
+    }
 
     if (parsed.id !== undefined) {
       qb.andWhere('listing.id = :id', { id: parsed.id });
@@ -198,9 +208,9 @@ export class CondoService {
     return { data, total, limit: parsed.limit, offset: parsed.offset };
   }
 
-  async findOne(id: string): Promise<CondoListing> {
+  async findOne(id: string, staff = false): Promise<CondoListing> {
     assertId(id);
-    const listing = await this.listings.findOneBy({ id });
+    const listing = await this.listings.findOneBy(staff ? { id } : { id, status: 'published' });
     if (!listing) {
       throw new NotFoundException(`Condo listing ${id} was not found`);
     }
@@ -215,7 +225,7 @@ export class CondoService {
     }
     await this.validateNestedFields(input);
 
-    const listing = await this.findOne(id);
+    const listing = await this.findOne(id, true);
     Object.assign(listing, input);
     try {
       return await this.listings.save(listing);
@@ -226,15 +236,7 @@ export class CondoService {
 
   async remove(id: string): Promise<void> {
     assertId(id);
-    let result: DeleteResult;
-    try {
-      result = await this.listings.delete(id);
-    } catch (error) {
-      throwPersistenceError(error);
-    }
-    if (!result.affected) {
-      throw new NotFoundException(`Condo listing ${id} was not found`);
-    }
+    throw new ForbiddenException('Condo listings cannot be deleted; archive the listing instead');
   }
 
   private async validateNestedFields(input: ListingInput): Promise<void> {
@@ -289,6 +291,14 @@ export class CondoService {
     const sortOrder = parseSortOrder(query.sortOrder);
     const limit = parseInteger(query.limit, 'limit', 20, 1, 100);
     const offset = parseInteger(query.offset, 'offset', 0, 0);
+    let status: CondoListing['status'] | undefined;
+    if (query.status !== undefined) {
+      const value = queryValue(query.status, 'status');
+      if (value !== 'draft' && value !== 'published' && value !== 'archived') {
+        throw new BadRequestException('status must be draft, published, or archived');
+      }
+      status = value;
+    }
 
     return {
       id,
@@ -303,6 +313,7 @@ export class CondoService {
       sortOrder,
       limit,
       offset,
+      status,
     };
   }
 
@@ -328,6 +339,9 @@ export class CondoService {
 
 function validateListingBody(body: unknown, partial: boolean): ListingInput {
   assertPlainObject(body, 'body');
+  if (!partial && 'status' in body) {
+    throw new BadRequestException('New listings start as draft');
+  }
   for (const key of Object.keys(body)) {
     if (!LISTING_FIELDS.has(key)) {
       throw new BadRequestException(`Unknown listing field: ${key}`);
@@ -363,6 +377,12 @@ function validateListingBody(body: unknown, partial: boolean): ListingInput {
   if ('details' in body) {
     assertJsonObject(body.details, 'details');
     input.details = body.details as CondoDetails;
+  }
+  if ('status' in body) {
+    if (body.status !== 'draft' && body.status !== 'published' && body.status !== 'archived') {
+      throw new BadRequestException('status must be draft, published, or archived');
+    }
+    input.status = body.status;
   }
   return input;
 }

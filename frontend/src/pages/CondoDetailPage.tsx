@@ -6,6 +6,7 @@ import type { CondoListing } from '../api/types'
 import { ApiError } from '../api/types'
 import { AppShell } from '../components/AppShell'
 import { ErrorState, LoadingState } from '../components/NoticeState'
+import { useAuth } from '../auth/AuthContext'
 
 function formatPrice(value: number) {
   return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'THB', maximumFractionDigits: 0 }).format(value)
@@ -23,6 +24,7 @@ function displayValue(value: unknown): string {
 
 export function CondoDetailPage() {
   const { id } = useParams<{ id: string }>()
+  const { user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [listing, setListing] = useState<CondoListing | null>(null)
@@ -39,12 +41,12 @@ export function CondoDetailPage() {
       setLoading(true)
       setError(null)
       setListing(null)
-      return fetchCondo(id, controller.signal)
+      return fetchCondo(id, controller.signal, Boolean(user && !user.mustChangePassword))
     }).then(setListing).catch((caught: unknown) => {
       if (!isAbortError(caught)) setError(caught instanceof ApiError ? caught : new ApiError('Unable to load this listing.'))
     }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [id])
+  }, [id, user])
 
   const backButton = <Button component={RouterLink} to="/condos" sx={{ alignSelf: 'flex-start' }}>← Back to listings</Button>
 
@@ -67,6 +69,8 @@ export function CondoDetailPage() {
               <Typography variant="overline" color="primary.main" sx={{ fontWeight: 700, letterSpacing: '0.12em' }}>{listing.propertyCode}</Typography>
               <Typography variant="h3" component="h1" sx={{ fontSize: { xs: '2rem', sm: '3rem' }, letterSpacing: '-0.04em' }}>{listing.condoName}</Typography>
               <Typography variant="h5" color="secondary.main" sx={{ mt: 1, fontWeight: 700 }}>{formatPrice(listing.price)}</Typography>
+              {user && listing.status ? <Chip label={listing.status} color={listing.status === 'published' ? 'success' : listing.status === 'draft' ? 'default' : 'warning'} sx={{ mt: 1 }} /> : null}
+              {user ? <Button component={RouterLink} to={`/condos/${encodeURIComponent(listing.id)}/edit`} sx={{ mt: 1, display: 'flex', width: 'fit-content' }}>Edit listing</Button> : null}
             </Box>
             <Grid container spacing={2}>
               {([['Bedrooms', listing.bedrooms], ['Bathrooms', listing.bathrooms], ['Size', `${listing.size.toLocaleString()} m²`], ['Owner', listing.ownerName]] as const).map(([label, value]) => (

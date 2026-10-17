@@ -15,6 +15,8 @@ const requiredVariables = [
     'POSTGRES_DB',
     'POSTGRES_USER',
     'POSTGRES_PASSWORD',
+    'ADMIN_USERNAME',
+    'ADMIN_PASSWORD',
 ];
 export function validateEnvironment(config) {
     const missing = requiredVariables.filter((name) => {
@@ -27,6 +29,12 @@ export function validateEnvironment(config) {
     const port = Number(config.POSTGRES_PORT);
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
         throw new Error('POSTGRES_PORT must be an integer between 1 and 65535');
+    }
+    if (!/^[a-zA-Z0-9._-]{3,100}$/.test(String(config.ADMIN_USERNAME))) {
+        throw new Error('ADMIN_USERNAME must be 3 to 100 letters, numbers, dots, underscores, or hyphens');
+    }
+    if (String(config.ADMIN_PASSWORD).length < 12 || String(config.ADMIN_PASSWORD).length > 256) {
+        throw new Error('ADMIN_PASSWORD must be 12 to 256 characters');
     }
     return config;
 }

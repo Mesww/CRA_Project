@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, UnauthorizedException } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
@@ -8,12 +8,15 @@ import { DatabaseService } from './../src/database/database.service.js';
 import { CondoListing } from './../src/condo/entities/condo-listing.entity.js';
 import { CondoAttributeDefinition } from './../src/condo/entities/condo-attribute-definition.entity.js';
 import { CondoPostTemplate } from './../src/condo/entities/condo-post-template.entity.js';
+import { AuthService } from './../src/auth/auth.service.js';
 
 process.env.POSTGRES_HOST ??= 'localhost';
 process.env.POSTGRES_PORT ??= '5432';
 process.env.POSTGRES_DB ??= 'app';
 process.env.POSTGRES_USER ??= 'postgres';
 process.env.POSTGRES_PASSWORD ??= 'test-password';
+process.env.ADMIN_USERNAME ??= 'admin';
+process.env.ADMIN_PASSWORD ??= 'test-admin-password';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -34,7 +37,7 @@ describe('AppController (e2e)', () => {
   } as unknown as DataSource;
   const condoListings = {
     create: vi.fn((value: unknown) => value),
-    save: vi.fn(async (value: unknown) => ({ id: '1', ...value })),
+    save: vi.fn(async (value: unknown) => ({ id: '1', ...(value as Record<string, unknown>) })),
     findOneBy: vi.fn(),
     delete: vi.fn(),
     createQueryBuilder: vi.fn(() => condoQueryBuilder),
@@ -46,9 +49,24 @@ describe('AppController (e2e)', () => {
     find: vi.fn().mockResolvedValue([]),
     findOneBy: vi.fn(),
   };
+  const auth = {
+    resolve: vi.fn(async (header: string | undefined) => {
+      if (header === 'Bearer admin-test') return { role: 'admin', id: null, username: 'admin', mustChangePassword: false };
+      if (header === 'Bearer mod-test') return { role: 'moderator', id: '1', username: 'mod', mustChangePassword: false };
+      if (header === 'Bearer forced-test') return { role: 'moderator', id: '1', username: 'mod', mustChangePassword: true };
+      throw new UnauthorizedException();
+    }),
+    listModerators: vi.fn().mockResolvedValue([{ id: '1', username: 'mod', active: true, mustChangePassword: false }]),
+    createModerator: vi.fn().mockResolvedValue({ id: '2', username: 'newmod', active: true, mustChangePassword: true }),
+    updateModerator: vi.fn().mockResolvedValue({ id: '1', username: 'mod', active: false, mustChangePassword: false }),
+    resetModeratorPassword: vi.fn().mockResolvedValue({ id: '1', username: 'mod', active: true, mustChangePassword: true }),
+    changePassword: vi.fn().mockResolvedValue({ token: 'rotated-token', user: { role: 'moderator', id: '1', username: 'mod', mustChangePassword: false } }),
+    logout: vi.fn().mockResolvedValue(undefined),
+  };
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    condoListings.findOneBy.mockReset();
     condoQueryBuilder.andWhere.mockReturnValue(condoQueryBuilder);
     condoQueryBuilder.orderBy.mockReturnValue(condoQueryBuilder);
     condoQueryBuilder.skip.mockReturnValue(condoQueryBuilder);
@@ -62,6 +80,8 @@ describe('AppController (e2e)', () => {
       .useValue(dataSource)
       .overrideProvider(DatabaseService)
       .useValue({ getStatus: () => ({ status: 'ok', connected: true }) })
+      .overrideProvider(AuthService)
+      .useValue(auth)
       .overrideProvider(getRepositoryToken(CondoListing))
       .useValue(condoListings)
       .overrideProvider(getRepositoryToken(CondoAttributeDefinition))
@@ -88,9 +108,15 @@ describe('AppController (e2e)', () => {
       .expect({ status: 'ok', connected: true });
   });
 
-  it('/api/condo (POST and GET) exposes the public condo API', async () => {
+  it('/api/condo keeps public reads and requires staff for writes', async () => {
     await request(app.getHttpServer())
       .post('/api/condo')
+      .send({ propertyCode: 'C-001', condoName: 'Sukhumvit Place', price: 1000000, size: 40, ownerName: 'Owner' })
+      .expect(401);
+
+    await request(app.getHttpServer())
+      .post('/api/condo')
+      .set('Authorization', 'Bearer mod-test')
       .send({
         propertyCode: 'C-001',
         condoName: 'Sukhumvit Place',
@@ -99,19 +125,16 @@ describe('AppController (e2e)', () => {
         ownerName: 'Owner',
       })
       .expect(201)
-      .expect({
-        id: '1',
-        propertyCode: 'C-001',
-        condoName: 'Sukhumvit Place',
-        price: 1000000,
-        size: 40,
-        ownerName: 'Owner',
-      });
+      .expect(201);
 
     await request(app.getHttpServer())
       .get('/api/condo?limit=20&offset=0')
       .expect(200)
       .expect({ data: [], total: 0, limit: 20, offset: 0 });
+    expect(condoQueryBuilder.andWhere).toHaveBeenCalledWith("listing.status = 'published'");
+    await request(app.getHttpServer()).get('/api/condo?scope=staff').expect(401);
+    await request(app.getHttpServer()).get('/api/condo?scope=staff').set('Authorization', 'Bearer mod-test').expect(200);
+    await request(app.getHttpServer()).get('/api/condo?scope=staff').set('Authorization', 'Bearer forced-test').expect(403);
   });
 
   it('/api/condo maps validation, duplicate, and not-found errors', async () => {
@@ -123,6 +146,7 @@ describe('AppController (e2e)', () => {
     condoListings.save.mockRejectedValueOnce({ code: '23505' });
     await request(app.getHttpServer())
       .post('/api/condo')
+      .set('Authorization', 'Bearer admin-test')
       .send({
         propertyCode: 'C-001',
         condoName: 'Sukhumvit Place',
@@ -133,30 +157,51 @@ describe('AppController (e2e)', () => {
       .expect(409);
   });
 
-  it('/api/condo exposes read-only post-template discovery and generation validation', async () => {
+  it('hides draft details from visitors but includes owner contact for staff', async () => {
+    const draft = {
+      id: '10', propertyCode: 'C-010', condoName: 'Rama Place', price: 100,
+      bedrooms: 1, bathrooms: 1, size: 30, ownerName: 'Owner',
+      contactChannels: { phone: '123' }, details: {}, status: 'draft',
+    };
+    condoListings.findOneBy.mockImplementation(async (where: { status?: string }) => where.status === 'published' ? null : draft);
+    await request(app.getHttpServer()).get('/api/condo/10').expect(404);
+    await request(app.getHttpServer()).get('/api/condo/10?scope=staff').expect(401);
+    await request(app.getHttpServer()).get('/api/condo/10?scope=staff').set('Authorization', 'Bearer forced-test').expect(403);
+    await request(app.getHttpServer()).get('/api/condo/10?scope=staff').set('Authorization', 'Bearer mod-test').expect(200).expect(draft);
+  });
+
+  it('/api/condo protects templates and generation for staff', async () => {
+    await request(app.getHttpServer()).get('/api/condo/post-templates').expect(401);
+    await request(app.getHttpServer()).post('/api/condo/post-generations').send({ listingId: '1', templateId: '1' }).expect(401);
+    await request(app.getHttpServer()).get('/api/condo/10/marketing-template').expect(401);
     await request(app.getHttpServer())
       .get('/api/condo/post-templates')
+      .set('Authorization', 'Bearer mod-test')
       .expect(200)
       .expect([]);
 
     await request(app.getHttpServer())
       .post('/api/condo/post-generations')
+      .set('Authorization', 'Bearer mod-test')
       .send({ listingId: 'not-an-id', templateId: '1' })
       .expect(400);
 
     condoListings.findOneBy.mockResolvedValueOnce(undefined);
     await request(app.getHttpServer())
       .post('/api/condo/post-generations')
+      .set('Authorization', 'Bearer mod-test')
       .send({ listingId: '99', templateId: '1' })
       .expect(404);
 
     await request(app.getHttpServer())
       .get('/api/condo/not-an-id/marketing-template')
+      .set('Authorization', 'Bearer mod-test')
       .expect(400);
 
     condoListings.findOneBy.mockResolvedValueOnce(undefined);
     await request(app.getHttpServer())
       .get('/api/condo/99/marketing-template')
+      .set('Authorization', 'Bearer mod-test')
       .expect(404);
 
     condoListings.findOneBy.mockResolvedValueOnce({
@@ -170,8 +215,21 @@ describe('AppController (e2e)', () => {
     });
     await request(app.getHttpServer())
       .get('/api/condo/10/marketing-template')
+      .set('Authorization', 'Bearer mod-test')
       .expect(200)
       .expect({ content: 'ขาย Rama Place ราคา 0 บาท' });
+  });
+
+  it('enforces admin-only accounts and forced password changes', async () => {
+    await request(app.getHttpServer()).get('/api/moderators').expect(401);
+    await request(app.getHttpServer()).get('/api/moderators').set('Authorization', 'Bearer mod-test').expect(403);
+    await request(app.getHttpServer()).get('/api/moderators').set('Authorization', 'Bearer admin-test').expect(200);
+    await request(app.getHttpServer()).post('/api/moderators').set('Authorization', 'Bearer mod-test').send({ username: 'newmod', temporaryPassword: 'temporary-password' }).expect(403);
+    await request(app.getHttpServer()).post('/api/moderators').set('Authorization', 'Bearer admin-test').send({ username: 'newmod', temporaryPassword: 'temporary-password' }).expect(201);
+    await request(app.getHttpServer()).patch('/api/moderators/1').set('Authorization', 'Bearer mod-test').send({ active: false }).expect(403);
+    await request(app.getHttpServer()).post('/api/moderators/1/reset-password').set('Authorization', 'Bearer mod-test').send({ temporaryPassword: 'temporary-password' }).expect(403);
+    await request(app.getHttpServer()).get('/api/condo/post-templates').set('Authorization', 'Bearer forced-test').expect(403);
+    await request(app.getHttpServer()).post('/api/auth/change-password').set('Authorization', 'Bearer forced-test').send({ currentPassword: 'temporary-password', newPassword: 'permanent-password' }).expect(201);
   });
 
   afterEach(async () => {

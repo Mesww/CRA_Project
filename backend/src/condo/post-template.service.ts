@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -40,6 +41,52 @@ export class PostTemplateService {
       validatePostTemplateContent(template.content);
       return this.toTemplateResponse(template);
     });
+  }
+
+  async findOne(id: string): Promise<PostTemplateSummary & { content: string }> {
+    const templateId = parseId(id, 'id');
+    const template = await this.templates.findOneBy({ id: templateId });
+    if (!template) throw new NotFoundException(`Condo post template ${templateId} was not found`);
+    validatePostTemplateContent(template.content);
+    return this.toTemplateResponse(template);
+  }
+
+  async create(body: unknown): Promise<PostTemplateSummary & { content: string }> {
+    const input = validateTemplateBody(body, false);
+    const template = this.templates.create(input);
+    try {
+      const saved = await this.templates.save(template);
+      return this.toTemplateResponse(saved);
+    } catch (error) {
+      throwTemplatePersistenceError(error);
+    }
+  }
+
+  async update(id: string, body: unknown): Promise<PostTemplateSummary & { content: string }> {
+    const templateId = parseId(id, 'id');
+    const input = validateTemplateBody(body, true);
+    if (Object.keys(input).length === 0) {
+      throw new BadRequestException('PATCH body must contain at least one field');
+    }
+    const template = await this.templates.findOneBy({ id: templateId });
+    if (!template) throw new NotFoundException(`Condo post template ${templateId} was not found`);
+    Object.assign(template, input);
+    try {
+      const saved = await this.templates.save(template);
+      return this.toTemplateResponse(saved);
+    } catch (error) {
+      throwTemplatePersistenceError(error);
+    }
+  }
+
+  async remove(id: string): Promise<void> {
+    const templateId = parseId(id, 'id');
+    const template = await this.templates.findOneBy({ id: templateId });
+    if (!template) throw new NotFoundException(`Condo post template ${templateId} was not found`);
+    if (template.key === STANDARD_LISTING_TEMPLATE_KEY) {
+      throw new ConflictException('The standard-listing template cannot be deleted');
+    }
+    await this.templates.remove(template);
   }
 
   async generate(body: unknown): Promise<{
@@ -103,6 +150,46 @@ export class PostTemplateService {
   ): PostTemplateSummary & { content: string } {
     return { ...this.toTemplateSummary(template), content: template.content };
   }
+}
+
+function validateTemplateBody(body: unknown, partial: boolean): Partial<CondoPostTemplate> {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    throw new BadRequestException('body must be a JSON object');
+  }
+  const record = body as Record<string, unknown>;
+  const allowed = partial ? ['name', 'locale', 'content'] : ['key', 'name', 'locale', 'content'];
+  for (const key of Object.keys(record)) {
+    if (!allowed.includes(key)) throw new BadRequestException(`Unknown post-template field: ${key}`);
+  }
+  if (!partial) {
+    for (const key of allowed) {
+      if (!(key in record)) throw new BadRequestException(`Missing required field: ${key}`);
+    }
+  }
+  const input: Partial<CondoPostTemplate> = {};
+  for (const [field, max] of [['key', 100], ['name', 255], ['locale', 20]] as const) {
+    if (field in record) {
+      const value = record[field];
+      if (typeof value !== 'string' || value.trim().length === 0 || value.length > max) {
+        throw new BadRequestException(`${field} must be a nonblank string of at most ${max} characters`);
+      }
+      input[field] = value;
+    }
+  }
+  if ('content' in record) {
+    if (typeof record.content !== 'string') throw new BadRequestException('content must be a string');
+    validatePostTemplateContent(record.content);
+    input.content = record.content;
+  }
+  return input;
+}
+
+function throwTemplatePersistenceError(error: unknown): never {
+  const candidate = error as { code?: string; driverError?: { code?: string } };
+  if (candidate.code === '23505' || candidate.driverError?.code === '23505') {
+    throw new ConflictException('key must be unique');
+  }
+  throw error;
 }
 
 function validateGenerationBody(body: unknown): {

@@ -3,7 +3,7 @@ import { IS_DEVELOPMENT } from "../config/default";
 type LogLevel = "debug" | "info" | "warn" | "error";
 const formatLogValues = (values: unknown[]) =>
   values.join(" ");
-const writeLog = (level: LogLevel, ...messages: any[]) => {
+const writeLog = (level: LogLevel, ...messages: unknown[]) => {
   if (!IS_DEVELOPMENT && level === "debug") {
     return;
   }
