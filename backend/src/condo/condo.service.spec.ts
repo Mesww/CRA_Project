@@ -123,8 +123,7 @@ describe('CondoService', () => {
 
     repository.findOneBy.mockResolvedValue(undefined);
     await expect(service.findOne('99')).rejects.toMatchObject({ status: 404 });
-    repository.delete.mockResolvedValue({ affected: 0 });
-    await expect(service.remove('99')).rejects.toMatchObject({ status: 404 });
+    await expect(service.remove('99')).rejects.toMatchObject({ status: 403 });
   });
 
   it('constructs parameterized filters, search, sorting, and bounded pagination', async () => {
@@ -155,6 +154,27 @@ describe('CondoService', () => {
     expect(queryBuilder.orderBy).toHaveBeenCalledWith('listing.price', 'ASC');
     expect(queryBuilder.take).toHaveBeenCalledWith(10);
     expect(queryBuilder.skip).toHaveBeenCalledWith(5);
+  });
+
+  it('limits public queries to published listings and supports staff state filters', async () => {
+    const { service, queryBuilder } = makeService();
+    await service.findAll({});
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith("listing.status = 'published'");
+
+    queryBuilder.calls.length = 0;
+    await service.findAll({ status: 'archived' }, true);
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith('listing.status = :status', { status: 'archived' });
+  });
+
+  it('hides nonpublished listing details from public reads and permits staff access', async () => {
+    const { service, repository } = makeService();
+    repository.findOneBy.mockResolvedValue(undefined);
+    await expect(service.findOne('9')).rejects.toMatchObject({ status: 404 });
+    expect(repository.findOneBy).toHaveBeenLastCalledWith({ id: '9', status: 'published' });
+
+    repository.findOneBy.mockResolvedValue({ id: '9', status: 'draft' });
+    await expect(service.findOne('9', true)).resolves.toMatchObject({ status: 'draft' });
+    expect(repository.findOneBy).toHaveBeenLastCalledWith({ id: '9' });
   });
 
   it('rejects malformed and out-of-range listing queries', async () => {

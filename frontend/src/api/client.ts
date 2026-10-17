@@ -6,6 +6,7 @@ import {
   type CreateCondoRequest,
   type MarketingTemplateResponse,
   type UpdateCondoRequest,
+  type StaffUser, type PostTemplate, type ModeratorAccount,
 } from './types'
 import { serializeCondoQuery } from './query'
 
@@ -75,14 +76,20 @@ interface RequestOptions {
   signal?: AbortSignal
 }
 
+export function getStaffToken(): string | null {
+  return typeof window === 'undefined' ? null : window.sessionStorage.getItem('condo_staff_token')
+}
+
 async function request(path: string, options: RequestOptions = {}): Promise<unknown> {
   const hasBody = options.body !== undefined
-  const headers: HeadersInit | undefined = hasBody ? { 'Content-Type': 'application/json' } : undefined
+  const headers = new Headers(hasBody ? { 'Content-Type': 'application/json' } : undefined)
+  const token = getStaffToken()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
   let response: Response
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       method: options.method ?? 'GET',
-      headers,
+      headers: headers.has('Authorization') || headers.has('Content-Type') ? headers : undefined,
       body: hasBody ? JSON.stringify(options.body) : undefined,
       signal: options.signal,
     })
@@ -101,18 +108,43 @@ async function request(path: string, options: RequestOptions = {}): Promise<unkn
     }
   }
   if (!response.ok) {
+    if (response.status === 401 && typeof window !== 'undefined' && getStaffToken()) {
+      window.sessionStorage.removeItem('condo_staff_token')
+      window.dispatchEvent(new Event('condo-auth-expired'))
+    }
     const message = isRecord(body) && isString(body.message) ? body.message : `Request failed (${response.status}).`
     throw new ApiError(message, response.status)
   }
   return body
 }
 
-export async function fetchCondos(query: CondoListQuery, signal?: AbortSignal): Promise<CondoListResponse> {
-  return parseListResponse(await request(`/condo?${serializeCondoQuery(query)}`, { signal }))
+export async function fetchCondos(query: CondoListQuery, signal?: AbortSignal, staff = false): Promise<CondoListResponse> {
+  const params = serializeCondoQuery(query)
+  return parseListResponse(await request(`/condo?${params}${staff ? '&scope=staff' : ''}`, { signal }))
 }
 
-export async function fetchCondo(id: string, signal?: AbortSignal): Promise<CondoListing> {
-  return parseListingResponse(await request(`/condo/${encodeURIComponent(id)}`, { signal }))
+export async function login(username: string, password: string): Promise<{ token: string; user: StaffUser }> {
+  return await request('/auth/login', { method: 'POST', body: { username, password } }) as { token: string; user: StaffUser }
+}
+export async function fetchCurrentUser(): Promise<{ user: StaffUser }> { return await request('/auth/me') as { user: StaffUser } }
+export async function logout(): Promise<void> { await request('/auth/logout', { method: 'POST' }) }
+export async function changePassword(currentPassword: string, newPassword: string): Promise<{ token: string; user: StaffUser }> {
+  return await request('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } }) as { token: string; user: StaffUser }
+}
+export async function fetchTemplates(): Promise<PostTemplate[]> { return await request('/condo/post-templates') as PostTemplate[] }
+export async function createTemplate(input: Omit<PostTemplate, 'id'>): Promise<PostTemplate> { return await request('/condo/post-templates', { method: 'POST', body: input }) as PostTemplate }
+export async function updateTemplate(id: string, input: Partial<Pick<PostTemplate, 'name' | 'locale' | 'content'>>): Promise<PostTemplate> { return await request(`/condo/post-templates/${encodeURIComponent(id)}`, { method: 'PATCH', body: input }) as PostTemplate }
+export async function deleteTemplate(id: string): Promise<void> { await request(`/condo/post-templates/${encodeURIComponent(id)}`, { method: 'DELETE' }) }
+export async function generatePost(listingId: string, templateId: string): Promise<{ text: string; listing: Pick<CondoListing, 'id' | 'propertyCode' | 'condoName'>; template: Pick<PostTemplate, 'id' | 'key' | 'name' | 'locale'> }> {
+  return await request('/condo/post-generations', { method: 'POST', body: { listingId, templateId } }) as { text: string; listing: Pick<CondoListing, 'id' | 'propertyCode' | 'condoName'>; template: Pick<PostTemplate, 'id' | 'key' | 'name' | 'locale'> }
+}
+export async function fetchModerators(): Promise<ModeratorAccount[]> { return await request('/moderators') as ModeratorAccount[] }
+export async function createModerator(username: string, temporaryPassword: string): Promise<ModeratorAccount> { return await request('/moderators', { method: 'POST', body: { username, temporaryPassword } }) as ModeratorAccount }
+export async function updateModerator(id: string, input: { username?: string; active?: boolean }): Promise<ModeratorAccount> { return await request(`/moderators/${encodeURIComponent(id)}`, { method: 'PATCH', body: input }) as ModeratorAccount }
+export async function resetModeratorPassword(id: string, temporaryPassword: string): Promise<ModeratorAccount> { return await request(`/moderators/${encodeURIComponent(id)}/reset-password`, { method: 'POST', body: { temporaryPassword } }) as ModeratorAccount }
+
+export async function fetchCondo(id: string, signal?: AbortSignal, staff = false): Promise<CondoListing> {
+  return parseListingResponse(await request(`/condo/${encodeURIComponent(id)}${staff ? '?scope=staff' : ''}`, { signal }))
 }
 
 export async function fetchMarketingTemplate(id: string, signal?: AbortSignal): Promise<MarketingTemplateResponse> {
@@ -126,10 +158,6 @@ export async function createCondo(payload: CreateCondoRequest, signal?: AbortSig
 export async function updateCondo(id: string, payload: UpdateCondoRequest, signal?: AbortSignal): Promise<CondoListing> {
   if (Object.keys(payload).length === 0) throw new ApiError('The condo update payload must not be empty.')
   return parseListingResponse(await request(`/condo/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload, signal }))
-}
-
-export async function deleteCondo(id: string, signal?: AbortSignal): Promise<void> {
-  await request(`/condo/${encodeURIComponent(id)}`, { method: 'DELETE', signal })
 }
 
 export function isAbortError(error: unknown): boolean {

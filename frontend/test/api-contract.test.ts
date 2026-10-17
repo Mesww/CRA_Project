@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { createCondo, deleteCondo, fetchCondo, fetchCondos, fetchMarketingTemplate, updateCondo } from '../src/api/client'
+import { createCondo, fetchCondo, fetchCondos, fetchMarketingTemplate, updateCondo } from '../src/api/client'
 import { serializeCondoQuery } from '../src/api/query'
 import type { CondoListing } from '../src/api/types'
 
@@ -113,18 +113,6 @@ describe('condo API contract', () => {
     expect(new URL(requestedUrl, 'http://test.invalid').pathname).toBe(`/api/condo/${listing.id}`)
     expect(JSON.parse(String(requestInit?.body))).toEqual({ condoName: 'Updated Place', details: { floor: 12 } })
     await expect(updateCondo(listing.id, {})).rejects.toMatchObject({ message: 'The condo update payload must not be empty.' })
-  })
-
-  test('deletes a condo with no body and accepts a 204 response', async () => {
-    let requestInit: RequestInit | undefined
-    globalThis.fetch = async (input, init) => {
-      requestInit = init
-      return new Response(null, { status: 204 })
-    }
-
-    await expect(deleteCondo(listing.id)).resolves.toBeUndefined()
-    expect(requestInit?.method).toBe('DELETE')
-    expect(new Headers(requestInit?.headers).has('content-type')).toBe(false)
   })
 
   test('exposes API error message and status for conflict responses', async () => {

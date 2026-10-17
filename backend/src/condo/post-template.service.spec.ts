@@ -24,6 +24,34 @@ function makeTemplate(id: string, content: string): CondoPostTemplate {
 }
 
 describe('PostTemplateService', () => {
+  it('creates, updates, and deletes templates while protecting standard-listing', async () => {
+    const standard = makeTemplate('1', 'x {{price}}');
+    const other = Object.assign(makeTemplate('2', 'x {{price}}'), { key: 'custom' });
+    const templates = {
+      create: vi.fn((value: unknown) => value),
+      save: vi.fn(async (value: unknown) => value),
+      findOneBy: vi.fn().mockResolvedValueOnce(standard).mockResolvedValueOnce(standard).mockResolvedValueOnce(other),
+      remove: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = new PostTemplateService(templates as never, {} as never);
+
+    await expect(service.create({ key: 'custom', name: 'Custom', locale: 'en', content: '{{price}}' }))
+      .resolves.toMatchObject({ key: 'custom', name: 'Custom', locale: 'en' });
+    await expect(service.update('1', { content: 'Price: {{price}}' }))
+      .resolves.toMatchObject({ id: '1', content: 'Price: {{price}}' });
+    await expect(service.remove('1')).rejects.toMatchObject({ status: 409 });
+    await service.remove('2');
+    expect(templates.remove).toHaveBeenCalledWith(other);
+  });
+
+  it('rejects invalid and immutable template fields', async () => {
+    const service = new PostTemplateService({} as never, {} as never);
+    await expect(service.create({ key: 'x', name: 'X', locale: 'en', content: '{{ownerName}}' }))
+      .rejects.toMatchObject({ status: 400 });
+    await expect(service.update('1', { key: 'replacement' }))
+      .rejects.toMatchObject({ status: 400 });
+  });
+
   it('returns validated templates in repository order with discovery fields', async () => {
     const templates = {
       find: vi.fn().mockResolvedValue([makeTemplate('2', INITIAL_POST_TEMPLATES[0].content)]),

@@ -32,9 +32,14 @@ $ npm install
 ```
 
 Copy `.env.example` to `.env` and set the PostgreSQL connection values before
-starting the application. The application validates all `POSTGRES_*` values
+starting the application. Set `ADMIN_USERNAME` and a private `ADMIN_PASSWORD`
+of at least 12 characters as well. The application validates these values
 and checks the connection during startup. The connection status is available at
 `GET /database/health`.
+
+The admin password stays in the environment; moderator passwords are salted
+one-way hashes in Postgres. Apply migrations before serving requests. See
+[authorization and API](../docs/authorization.md) for routes and role rules.
 
 ## Compile and run the project
 

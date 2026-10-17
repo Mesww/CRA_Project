@@ -11,6 +11,7 @@ import { AppService } from './app.service.js';
 import { databaseConfig, validateEnvironment, } from './config/database.config.js';
 import { DatabaseModule } from './database/database.module.js';
 import { CondoModule } from './condo/condo.module.js';
+import { AuthModule } from './auth/auth.module.js';
 let AppModule = class AppModule {
 };
 AppModule = __decorate([
@@ -23,6 +24,7 @@ AppModule = __decorate([
                 validate: validateEnvironment,
             }),
             DatabaseModule,
+            AuthModule,
             CondoModule,
         ],
         controllers: [AppController],

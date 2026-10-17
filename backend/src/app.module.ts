@@ -8,6 +8,7 @@ import {
 } from './config/database.config.js';
 import { DatabaseModule } from './database/database.module.js';
 import { CondoModule } from './condo/condo.module.js';
+import { AuthModule } from './auth/auth.module.js';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { CondoModule } from './condo/condo.module.js';
       validate: validateEnvironment,
     }),
     DatabaseModule,
+    AuthModule,
     CondoModule,
   ],
   controllers: [AppController],

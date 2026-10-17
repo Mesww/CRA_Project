@@ -1,6 +1,13 @@
 # Condo Atlas frontend
 
-This is the read-only React/Vite condo inventory client. It serves the listings at `/condos` and individual records at `/condos/:id`.
+This React/Vite client serves the public catalog at `/condos` and public listing
+details at `/condos/:id`. Staff sign in at `/staff/login` and manage listings,
+templates, and (for admins) moderator accounts at `/staff`. Moderator password
+changes are available at `/staff/change-password`. Staff create and edit
+listings through `/condos/new` and `/condos/:id/edit`.
+
+The frontend stores its bearer token in tab-scoped `sessionStorage`. Backend
+route permissions remain authoritative. See [authorization and API](../docs/authorization.md).
 
 ## API configuration
 

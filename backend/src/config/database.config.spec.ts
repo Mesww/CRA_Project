@@ -6,6 +6,8 @@ const validEnvironment = {
   POSTGRES_DB: 'app',
   POSTGRES_USER: 'postgres',
   POSTGRES_PASSWORD: 'secret',
+  ADMIN_USERNAME: 'admin',
+  ADMIN_PASSWORD: 'test-admin-password',
 };
 
 describe('validateEnvironment', () => {

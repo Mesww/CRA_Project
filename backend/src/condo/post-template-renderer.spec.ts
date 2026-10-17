@@ -17,6 +17,9 @@ function listing(overrides: Partial<CondoListing> = {}): CondoListing {
     size: 42,
     ownerName: 'เจ้าของที่ไม่ควรปรากฏ',
     contactChannels: { phone: 'ไม่ควรปรากฏ' },
+    status: 'published',
+    createdAt: new Date('2026-01-01T00:00:00Z'),
+    updatedAt: new Date('2026-01-01T00:00:00Z'),
     details: {
       floor: 15,
       furnished: true,

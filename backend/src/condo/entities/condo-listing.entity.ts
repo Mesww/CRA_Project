@@ -55,6 +55,9 @@ export class CondoListing {
   @Column({ type: 'jsonb', name: 'details', default: () => "'{}'::jsonb" })
   details!: CondoDetails;
 
+  @Column({ type: 'varchar', length: 20, default: 'draft' })
+  status!: 'draft' | 'published' | 'archived';
+
   @CreateDateColumn({
     type: 'timestamptz',
     name: 'created_at',
