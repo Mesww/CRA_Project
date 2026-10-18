@@ -1,0 +1,892 @@
+.unora-page {
+  --cream:#f6f1ed;
+  --surface:#fff;
+  --rose:#c9a7a1;
+  --mocha:#6b544c;
+  --blush:#e8d8d3;
+  --ink:#3f3430;
+  --line:#eae6e3;
+  color:var(--ink);
+  background:var(--cream);
+  min-height:100vh;
+  font-family:'Plus Jakarta Sans','IBM Plex Sans Thai',sans-serif
+}
+.unora-page * {
+  box-sizing:border-box
+}
+.unora-nav {
+  height:88px;
+  max-width:1440px;
+  margin:auto;
+  padding:0 6.2%;
+  display:flex;
+  align-items:center;
+  gap:42px;
+  background:var(--cream);
+  position:relative;
+  z-index:5
+}
+.unora-wordmark {
+  font-size:24px;
+  font-weight:300;
+  letter-spacing:.1em;
+  color:var(--ink);
+  text-decoration:none
+}
+.unora-wordmark span {
+  color:var(--rose);
+  font-size:14px;
+  margin-left:3px;
+  vertical-align:top
+}
+.unora-links {
+  display:flex;
+  align-items:center;
+  gap:34px;
+  margin-left:auto
+}
+.unora-links a,.unora-staff-link {
+  font-size:12px;
+  letter-spacing:.025em;
+  color:#746760;
+  text-decoration:none;
+  transition:all .2s
+}
+.unora-links a:hover,.unora-staff-link:hover {
+  color:var(--ink);
+  transform: scale(1.02)
+}
+.unora-nav-cta  {
+  border:0;
+  background:#aa8a80;
+  border-radius:30px;
+  padding:12px 14px;
+  color:white !important; 
+  font-family:inherit;
+  font-size:12px;
+  font-weight:600;
+  letter-spacing:.03em;
+  cursor:pointer;
+}
+.unora-nav-cta:hover {
+  background:var(--mocha);
+}
+.unora-nav-cta span {
+  padding-left:12px
+}
+.unora-staff-link {
+  font-size:12px;
+  color:#9e918b;
+}
+.unora-menu-toggle {
+  display:none
+}
+.unora-hero {
+  max-width:1440px;
+  margin:auto;
+  padding:0 0 20px;
+  position:relative;
+}
+.unora-hero-stage {
+  position:relative;
+  display:grid;
+  grid-template-columns:.78fr 1.22fr;
+  align-items:center;
+  gap:20px;
+  min-height:482px;
+  padding:32px 6.2% 76px;
+}
+
+.unora-hero-copy {
+  position:relative;
+  z-index:1;
+  max-width:500px;
+  padding:0 0 20px;
+  transform:translateY(-42px);
+}
+.unora-eyebrow {
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.18em;
+  color:var(--mocha);
+  margin:0 0 14px
+}
+.unora-hero h1 {
+  font-size:clamp(52px,5.2vw,76px);
+  line-height:1.05;
+  letter-spacing:-.065em;
+  font-weight:300;
+  margin:0 0 16px
+}
+.unora-hero h1 em {
+  font-style:normal;
+  color:var(--mocha)
+}
+.unora-hero-thai {
+  font-size:15px;
+  line-height:1.9;
+  color:#766860;
+  margin:0 0 16px
+}
+.unora-text-cta {
+  border:0;
+  background:#aa8a80;
+  color:white;
+  font-family:inherit;
+  font-size:12px;
+  font-weight:600;
+  letter-spacing:.03em;
+  padding:13px 22px;
+  border-radius:30px;
+  cursor:pointer;
+  text-decoration:none;
+  transition:background .2s;
+}
+.unora-text-cta span {
+  margin-left:15px;
+  color:white
+}
+.unora-text-cta:hover {
+  background:var(--mocha);
+}
+.unora-hero-art {
+  position:absolute;
+  right:0;
+  top:0;
+  width:72%;
+  height:100%;
+  overflow:hidden;
+  background:#e8d8d3
+}
+.unora-hero-art img {
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center;
+}
+.unora-hero-art:after {
+  content:'';
+  position:absolute;
+  inset:0;
+  background:linear-gradient(90deg,#f6f1ed 0%,rgba(246,241,237,.94) 12%,rgba(246,241,237,.65) 30%,transparent 58%)
+}
+.unora-search {
+  position:relative;
+  z-index:2;
+  width:calc(100% - 12.4%);
+  max-width:1262px;
+  margin:-120px auto 0;   /* ปรับค่านี้ให้ search ซ้อนรูปเท่าที่ต้องการ */
+  background:white;
+  box-shadow:0 14px 50px rgba(63,52,48,.09);
+  border:1px solid rgba(234,230,227,.8);
+  border-radius:13px;
+  padding:20px 22px 18px;
+  display:grid;
+  grid-template-columns:1.5fr 1.2fr 1fr auto;
+  align-items:center;
+  gap:18px;
+  transition:transform .2s
+}
+.unora-search:hover{
+  transform: scale(1.02);
+}
+.unora-hero.filters-expanded { padding-bottom: 32px; }
+.unora-hero.filters-expanded .unora-search {
+  position: relative;
+  grid-column: 1 / -1;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  width: 100%;
+}
+.search-field {
+  display:block;
+  min-width:0;
+  padding:0 6px
+}
+.search-field>span {
+  display:block;
+  font-size:8px;
+  font-weight:700;
+  letter-spacing:.14em;
+  color:#8b7b74;
+  margin-bottom:9px
+}
+.search-field input,.search-field select {
+  border:1px solid var(--line);
+  border-radius:24px;
+  outline:0;
+  background:white;
+  width:100%;
+  height:38px;
+  padding:0 12px;
+  font-family:inherit;
+  font-size:12px;
+  color:var(--ink);
+  min-width:0
+}
+.search-field input::placeholder {
+  color:#b2a9a4
+}
+.budget-inputs {
+  display:flex;
+  align-items:center;
+  gap:4px
+}
+.budget-inputs input {
+  min-width:0;
+  width:50%;
+  padding:0 8px
+}
+.budget-inputs b {
+  font-weight:400;
+  color:#b8aaa3
+}
+.search-submit {
+  height:36px;
+  min-width:112px;
+  border:0;
+  border-radius:25px;
+  background:var(--rose);
+  color:#fff;
+  font-family:inherit;
+  font-size:12px;
+  font-weight:600;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  transition:background .2s
+}
+.search-submit:hover {
+  background:#b88e87
+}
+.search-icon {
+  font-size:21px;
+  line-height:12px
+}
+.advanced-toggle {
+  grid-column:1/-1;
+  justify-self:end;
+  border:0;
+  background:none;
+  padding:2px 8px;
+  color:var(--mocha);
+  font-family:inherit;
+  font-size:10px;
+  font-weight:600;
+  cursor:pointer
+}
+.advanced-filters-wrap {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows .35s ease, opacity .25s ease;
+}
+.advanced-filters-wrap.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.advanced-filters {
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  padding: 0 8px;                 /* padding แนวตั้งเป็น 0 ตอนพับ */
+  border-top: 1px solid transparent;
+  transition: padding .35s ease, border-color .35s ease;
+}
+.advanced-filters-wrap.is-open .advanced-filters {
+  padding: 18px 8px 5px;
+  border-top-color: var(--line);
+}
+.advanced-filters label {
+  display:grid;
+  gap:6px;
+  color:#766860;
+  font-size:10px
+}
+.advanced-filters input,.advanced-filters select {
+  height:38px;
+  border:1px solid var(--line);
+  border-radius:3px;
+  padding:0 9px;
+  background:#fff;
+  color:var(--ink);
+  font-family:inherit;
+  font-size:12px
+}
+.advanced-actions {
+  grid-column:1/-1;
+  display:flex;
+  justify-content:flex-end;
+  gap:10px
+}
+.advanced-actions button,.public-empty button {
+  border:1px solid var(--line);
+  background:white;
+  border-radius:23px;
+  padding:10px 15px;
+  color:var(--ink);
+  font-family:inherit;
+  font-size:11px;
+  font-weight:600;
+  cursor:pointer;
+  transition:all .2s;
+  
+}
+.advanced-actions button[type=submit],.public-empty button {
+  background:var(--ink);
+  color:white;
+  border-color:var(--ink)
+}
+.advanced-actions button[type=submit]:hover {
+  background:var(--mocha);
+  border-color:var(--mocha)
+}
+.unora-listings {
+  max-width:1440px;
+  margin:0 auto;
+  padding:45px 6.2% 95px;
+  background:#fff
+}
+.list-heading {
+  display:flex;
+  justify-content:space-between;
+  align-items:end;
+  margin-bottom:29px
+}
+.list-heading .unora-eyebrow {
+  margin-bottom:10px
+}
+.list-heading h2,.unora-about h2 {
+  font-weight:500;
+  letter-spacing:-.045em;
+  font-size:37px;
+  margin:0
+}
+.listing-count {
+  font-size:11px;
+  color:#8c8079;
+  margin:0 0 5px
+}
+.unora-grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:24px
+}
+.condo-card {
+  border:1px solid var(--line);
+  border-radius:4px;
+  background:#fff;
+  overflow:hidden;
+  transition:transform .22s,box-shadow .22s
+}
+.condo-card:hover {
+  transform:translateY(-3px);
+  box-shadow:0 12px 30px rgba(63,52,48,.08)
+}
+.card-image-link {
+  display:block;
+  height:215px;
+  overflow:hidden;
+  background:#eee7e1
+}
+.card-image-link img {
+  transition:transform .35s
+}
+.condo-card:hover .card-image-link img {
+  transform:scale(1.025)
+}
+.photo-fallback {
+  height:100%;
+  min-height:150px;
+  display:grid;
+  place-items:center;
+  background:linear-gradient(135deg,#eee6df,#d9c7be);
+  color:rgba(107,84,76,.4);
+  font-size:12px;
+  letter-spacing:.2em
+}
+.card-copy {
+  padding:17px 18px 16px
+}
+.card-title-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px
+}
+.card-title-row h3 {
+  font-size:15px;
+  line-height:1.45;
+  font-weight:600;
+  margin:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap
+}
+.card-title-row h3 a {
+  color:var(--ink);
+  text-decoration:none
+}
+.map-link {
+  color:var(--mocha);
+  text-decoration:none;
+  font-size:15px
+}
+.card-meta {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  color:#887d76;
+  font-size:10px;
+  margin:9px 0 16px
+}
+.card-meta i {
+  display:block;
+  width:3px;
+  height:3px;
+  border-radius:50%;
+  background:#c9a7a1
+}
+.card-foot {
+  border-top:1px solid #f1eeec;
+  padding-top:12px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px
+}
+.card-foot p {
+  margin:0;
+  white-space:nowrap
+}
+.card-foot strong {
+  font-size:16px;
+  font-weight:700;
+  color:var(--mocha)
+}
+.card-foot p span {
+  font-size:9px;
+  color:#9c918b
+}
+.view-link {
+  font-size:10px;
+  font-weight:600;
+  color:var(--ink);
+  text-decoration:none;
+  white-space:nowrap
+}
+.view-link span {
+  padding-left:5px;
+  color:var(--mocha)
+}
+.public-loading,.public-empty {
+  min-height:230px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  color:#887d76;
+  font-size:12px
+}
+.public-empty {
+  text-align:center
+}
+.public-empty>span {
+  color:var(--rose);
+  font-size:34px
+}
+.public-empty h3 {
+  font-weight:500;
+  font-size:19px;
+  color:var(--ink);
+  margin:0
+}
+.public-empty p {
+  margin:0 0 5px
+}
+.pagination {
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:18px;
+  margin:34px auto 0;
+  font-size:11px;
+  color:#786b64
+}
+.pagination button {
+  width:36px;
+  height:36px;
+  border:1px solid var(--line);
+  border-radius:50%;
+  background:white;
+  color:var(--ink);
+  cursor:pointer
+}
+.pagination button:disabled {
+  opacity:.4;
+  cursor:default
+}
+.unora-about {
+  background:var(--cream);
+  text-align:center;
+  padding:83px 24px 88px
+}
+.unora-about .unora-eyebrow {
+  margin-bottom:15px
+}
+.unora-about h2 {
+  font-size:32px
+}
+.unora-about>p:last-child {
+  color:#857870;
+  font-size:13px;
+  margin:13px 0 0
+}
+.unora-page footer {
+  max-width:1440px;
+  margin:auto;
+  padding:27px 6.2%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:#fff;
+  border-top:1px solid var(--line)
+}
+.unora-page footer .unora-wordmark {
+  font-size:18px
+}
+.unora-page footer>span,.unora-page footer>a:last-child {
+  font-size:10px;
+  color:#837770;
+  text-decoration:none
+}
+@media(max-width:1000px) {
+  .unora-nav {
+    gap:22px;
+    padding:0 5%
+  }
+  .unora-links {
+    gap:20px
+  }
+  .unora-staff-link {
+    display:none
+  }
+  .unora-hero {
+    padding-left:5%;
+    padding-right:5%;
+    grid-template-columns:.85fr 1.15fr;
+    min-height:500px
+  }
+    .unora-hero-stage {
+    padding-left:5%;
+    padding-right:5%;
+    grid-template-columns:.85fr 1.15fr;
+    min-height:472px
+  }
+  
+  .unora-hero-art { width:74% }
+  .unora-search {
+    width:calc(100% - 10%);
+    grid-template-columns:1.25fr 1.1fr .9fr auto;
+    gap:8px;
+    padding:18px 10px
+  }
+  .search-field {
+    padding:0 10px
+  }
+  .unora-listings {
+    padding-left:5%;
+    padding-right:5%
+  }
+  .unora-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:18px
+  }
+}
+@media(max-width:650px) {
+  .unora-nav {
+    height:68px;
+    padding:0 20px;
+    gap:0
+  }
+  .unora-wordmark {
+    font-size:21px
+  }
+  .unora-nav-cta {
+    display:none
+  }
+  .unora-menu-toggle {
+    display:flex;
+    margin-left:auto;
+    width:42px;
+    height:42px;
+    border:0;
+    background:transparent;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    gap:6px;
+    cursor:pointer
+  }
+  .unora-menu-toggle span {
+    width:19px;
+    height:1px;
+    background:var(--ink)
+  }
+  .unora-links {
+    display:none;
+    position:absolute;
+    left:0;
+    right:0;
+    top:68px;
+    background:#fff;
+    padding:12px 22px 20px;
+    box-shadow:0 12px 20px #3f343018;
+    align-items:stretch;
+    gap:0
+  }
+  .unora-links.is-open {
+    display:flex;
+    flex-direction:column
+  }
+  .unora-links a {
+    padding:13px 2px;
+    border-bottom:1px solid var(--line);
+    font-size:13px
+  }
+  .unora-hero {
+    
+   padding:0 0 20px ;
+    display:block;
+    min-height:540px
+  }
+  .unora-hero-stage {
+    display:block;
+    padding:40px 20px 170px;
+    min-height:495px
+  }
+  .unora-hero-copy {
+    padding:0 0 23px;
+    max-width:290px;
+    transform:none
+  }
+  .unora-eyebrow {
+    font-size:9px;
+    margin-bottom:8px
+  }
+  .unora-hero h1 {
+    font-size:46px;
+    line-height:1.02;
+    margin-bottom:12px
+  }
+  .unora-hero-thai {
+    font-size:12px;
+    line-height:1.8;
+    margin-bottom:12px
+  }
+  .unora-text-cta {
+    font-size:11px
+  }
+  .unora-hero-art {
+   width:100%;
+    height:100%
+  }
+  .unora-hero-art img {
+    object-position:68% center
+  }
+  .unora-hero-art:after {
+    background:linear-gradient(180deg,rgba(246,241,237,.98) 0%,rgba(246,241,237,.87) 32%,rgba(246,241,237,.08) 72%)
+  }
+  .unora-search {
+     width:auto;
+    margin:-200px 20px 0;
+    padding:14px;
+    grid-template-columns:1fr 1fr;
+    gap:12px
+  }
+  .search-field {
+    padding:0 4px;
+    border-right:0
+  }
+  .search-field>span {
+    font-size:7px;
+    margin-bottom:6px
+  }
+  .search-field input,.search-field select {
+    font-size:11px
+  }
+  .search-location {
+    grid-column:1/-1;
+    border-bottom:1px solid var(--line);
+    padding-bottom:10px
+  }
+  .search-submit {
+    height:42px;
+    grid-column:1/-1
+  }
+  .advanced-toggle {
+    grid-column:1/-1;
+    justify-self:center
+  }
+  .advanced-filters {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:10px;
+    padding:13px 2px 3px
+  }
+  .advanced-filters label {
+    font-size:9px;
+    min-width:0
+  }
+  .advanced-filters input,.advanced-filters select {
+    height:36px;
+    font-size:11px;
+    min-width:0;
+    width:100%
+  }
+  .advanced-actions {
+    grid-column:1/-1
+  }
+  .unora-listings {
+    padding:36px 20px 60px
+  }
+  .list-heading {
+    align-items:start;
+    gap:10px;
+    margin-bottom:20px
+  }
+  .list-heading .unora-eyebrow {
+    font-size:8px
+  }
+  .list-heading h2 {
+    font-size:27px
+  }
+  .listing-count {
+    font-size:9px;
+    text-align:right;
+    max-width:92px;
+    line-height:1.5;
+    margin-top:22px
+  }
+  .unora-grid {
+    grid-template-columns:1fr;
+    gap:12px
+  }
+  .condo-card {
+    display:grid;
+    grid-template-columns:116px minmax(0,1fr);
+    min-height:132px
+  }
+  .card-image-link {
+    height:100%;
+    min-height:132px
+  }
+  .card-image-link img,.photo-fallback {
+    height:100%;
+    min-height:132px
+  }
+  .card-copy {
+    padding:12px 11px 10px;
+    min-width:0;
+    display:flex;
+    flex-direction:column;
+    justify-content:center
+  }
+  .card-title-row h3 {
+    font-size:12px
+  }
+  .card-meta {
+    gap:5px;
+    font-size:8px;
+    margin:8px 0 12px;
+    white-space:nowrap
+  }
+  .card-foot {
+    padding-top:9px
+  }
+  .card-foot strong {
+    font-size:12px
+  }
+  .card-foot p span {
+    font-size:8px
+  }
+  .view-link {
+    font-size:8px
+  }
+  .map-link {
+    font-size:13px
+  }
+  .unora-about {
+    padding:58px 20px
+  }
+  .unora-about h2 {
+    font-size:25px
+  }
+  .unora-about>p:last-child {
+    font-size:11px;
+    line-height:1.7
+  }
+  .unora-page footer {
+    padding:20px;
+    gap:12px;
+    flex-wrap:wrap
+  }
+  .unora-page footer .unora-wordmark {
+    font-size:15px
+  }
+  .unora-page footer>span,.unora-page footer>a:last-child {
+    font-size:8px
+  }
+}
+@media(max-width:380px) {
+  .unora-hero-stage { padding-left:16px; padding-right:16px }
+  .unora-hero h1 {
+    font-size:47px
+  }
+  .unora-hero {
+    padding-left:16px;
+    padding-right:16px
+  }
+ .unora-search { margin-left:16px; margin-right:16px }
+  .unora-listings {
+    padding-left:16px;
+    padding-right:16px
+  }
+  .condo-card {
+    grid-template-columns:104px minmax(0,1fr)
+  }
+  .card-copy {
+    padding-left:9px;
+    padding-right:8px
+  }
+  .card-foot strong {
+    font-size:11px
+  }
+  .card-meta {
+    font-size:7px
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .unora-page * {
+    scroll-behavior:auto!important;
+    transition:none!important
+  }
+}
+.unora-page :focus-visible {
+  outline:2px solid var(--mocha);
+  outline-offset:3px
+}
+.unora-page input:focus-visible,.unora-page select:focus-visible {
+  outline:2px solid var(--mocha);
+  outline-offset:1px
+}
+.unora-page button:focus-visible,.unora-page a:focus-visible {
+  border-radius:3px
+}

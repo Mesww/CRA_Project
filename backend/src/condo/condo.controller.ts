@@ -27,6 +27,11 @@ import { CondoService } from './condo.service.js';
 import { PostTemplateService } from './post-template.service.js';
 import { CondoPhotoService, type UploadedImage } from './condo-photo.service.js';
 
+// Keep the existing listing response shape while withholding private staff fields.
+function publicListing<T extends { ownerName: string; contactChannels: object; status?: string }>(listing: T): T {
+  return { ...listing, ownerName: '', contactChannels: {}, status: undefined };
+}
+
 @Controller('api/condo')
 export class CondoController {
   constructor(
@@ -94,7 +99,8 @@ export class CondoController {
     const filters = { ...query };
     delete filters.scope;
     const result = await this.condoService.findAll(filters, staff);
-    return { ...result, data: await this.condoPhotoService.hydrate(result.data) };
+    const data = await this.condoPhotoService.hydrate(result.data);
+    return { ...result, data: staff ? data : data.map(publicListing) };
   }
 
   @Get(':id/marketing-template')
@@ -116,7 +122,8 @@ export class CondoController {
     const staff = scope === 'staff';
     if (staff && !request.principal) throw new UnauthorizedException();
     if (staff && request.principal?.mustChangePassword) throw new ForbiddenException('Password change required');
-    return this.condoPhotoService.hydrateOne(await this.condoService.findOne(id, staff));
+    const listing = await this.condoPhotoService.hydrateOne(await this.condoService.findOne(id, staff));
+    return staff ? listing : publicListing(listing);
   }
 
   @Patch(':id')

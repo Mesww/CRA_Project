@@ -184,7 +184,9 @@ export class CondoService {
     }
     if (parsed.search !== undefined) {
       qb.andWhere(
-        '(listing.propertyCode ILIKE :search OR listing.condoName ILIKE :search OR listing.ownerName ILIKE :search)',
+        staff
+          ? '(listing.propertyCode ILIKE :search OR listing.condoName ILIKE :search OR listing.ownerName ILIKE :search)'
+          : '(listing.propertyCode ILIKE :search OR listing.condoName ILIKE :search)',
         { search: `%${parsed.search}%` },
       );
     }
@@ -321,6 +323,10 @@ export class CondoService {
       status = value;
     }
     const columnFilters = parseColumnFilters(query.columnFilters, staff);
+
+    if (!staff && (ownerName !== undefined || contactChannels !== undefined || sortBy === 'ownerName' || columnFilters.some((filter) => filter.field === 'ownerName'))) {
+      throw new BadRequestException('Owner filters require scope=staff');
+    }
 
     return {
       id,

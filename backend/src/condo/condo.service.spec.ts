@@ -205,7 +205,7 @@ describe('CondoService', () => {
       sortOrder: 'asc',
       limit: '10',
       offset: '5',
-    });
+    }, true);
 
     expect(result).toEqual({ data: [], total: 0, limit: 10, offset: 5 });
     expect(queryBuilder.andWhere).toHaveBeenCalledWith(
@@ -220,6 +220,19 @@ describe('CondoService', () => {
     expect(queryBuilder.addOrderBy).toHaveBeenCalledWith('listing.id', 'DESC');
     expect(queryBuilder.take).toHaveBeenCalledWith(10);
     expect(queryBuilder.skip).toHaveBeenCalledWith(5);
+  });
+
+  it('does not let public queries reveal owner data through filters or ordering', async () => {
+    const { service, queryBuilder } = makeService();
+    await expect(service.findAll({ ownerName: 'secret' })).rejects.toMatchObject({ status: 400 });
+    await expect(service.findAll({ contactChannels: '{"phone":"123"}' })).rejects.toMatchObject({ status: 400 });
+    await expect(service.findAll({ sortBy: 'ownerName' })).rejects.toMatchObject({ status: 400 });
+    await expect(service.findAll({ columnFilters: '[{"field":"ownerName","operator":"contains","value":"secret"}]' })).rejects.toMatchObject({ status: 400 });
+    await service.findAll({ search: 'place' });
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      '(listing.propertyCode ILIKE :search OR listing.condoName ILIKE :search)',
+      { search: '%place%' },
+    );
   });
 
   it('sorts added and staff status columns in the database before paginating', async () => {

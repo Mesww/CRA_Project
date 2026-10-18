@@ -173,6 +173,29 @@ describe('AppController (e2e)', () => {
     );
   });
 
+  it('redacts owner details from public list and detail responses', async () => {
+    const listing = {
+      id: '7', propertyCode: 'C-007', condoName: 'City Place', price: 18000,
+      bedrooms: 1, bathrooms: 1, size: 32, ownerName: 'Private Owner',
+      contactChannels: { phone: 'private-number' }, details: {}, status: 'published',
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    };
+    condoQueryBuilder.getManyAndCount.mockResolvedValue([[listing], 1]);
+    condoListings.findOneBy.mockResolvedValue(listing);
+
+    const publicList = await request(app.getHttpServer()).get('/api/condo').expect(200);
+    expect(publicList.body.data[0]).toMatchObject({ condoName: 'City Place', ownerName: '', contactChannels: {} });
+    expect(publicList.body.data[0]).not.toHaveProperty('status');
+    const publicDetail = await request(app.getHttpServer()).get('/api/condo/7').expect(200);
+    expect(publicDetail.body).toMatchObject({ ownerName: '', contactChannels: {} });
+    expect(publicDetail.body).not.toHaveProperty('status');
+
+    const staffList = await request(app.getHttpServer()).get('/api/condo?scope=staff').set('Authorization', 'Bearer mod-test').expect(200);
+    expect(staffList.body.data[0]).toMatchObject({ ownerName: 'Private Owner', contactChannels: { phone: 'private-number' }, status: 'published' });
+    const staffDetail = await request(app.getHttpServer()).get('/api/condo/7?scope=staff').set('Authorization', 'Bearer mod-test').expect(200);
+    expect(staffDetail.body).toMatchObject({ ownerName: 'Private Owner', contactChannels: { phone: 'private-number' }, status: 'published' });
+  });
+
   it('/api/condo maps validation, duplicate, and not-found errors', async () => {
     await request(app.getHttpServer()).get('/api/condo?limit=101').expect(400);
 

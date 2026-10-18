@@ -1,7 +1,7 @@
-# Project documentation
+# UNORA project documentation
 
-This documentation describes the implemented condo application. Source code is
-in [`backend/`](../backend/) and [`frontend/`](../frontend/).
+This documentation describes the implemented UNORA condo rental application.
+Source code is in [`backend/`](../backend/) and [`frontend/`](../frontend/).
 
 ## Docker Compose
 
@@ -25,4 +25,5 @@ change the existing database account; update the database separately if needed.
 
 - [Authorization and API](authorization.md) — roles, login, sessions, listing visibility, templates, accounts, and migration behavior.
 - [Backend README](../backend/README.md) — backend commands and configuration.
-- [Frontend README](../frontend/README.md) — frontend commands and routes.
+- [Frontend README](../frontend/README.md) — UNORA public and staff routes, design asset, and commands.
+- [Frontend palette](frontend/color.md) — implemented colors and typography.

@@ -23,6 +23,7 @@ import { fetchCondo, isAbortError } from "../api/client";
 import type { CondoListing } from "../api/types";
 import { ApiError } from "../api/types";
 import { AppShell } from "../components/AppShell";
+import { PublicLayout } from "../components/PublicLayout";
 import { ErrorState, LoadingState } from "../components/NoticeState";
 import { useAuth } from "../auth/AuthContext";
 import { CondoPhotoImage } from "../components/CondoPhotoImage";
@@ -55,7 +56,7 @@ function displayValue(value: unknown): string {
   }
 }
 
-export function CondoDetailPage() {
+export function CondoDetailPage({ staffMode = false }: { staffMode?: boolean }) {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -80,7 +81,7 @@ export function CondoDetailPage() {
         return fetchCondo(
           id,
           controller.signal,
-          Boolean(user && !user.mustChangePassword),
+          staffMode,
         );
       })
       .then(setListing)
@@ -96,21 +97,30 @@ export function CondoDetailPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [id, user]);
+  }, [id, staffMode]);
+
+  // Old staff bookmarks used /condos/:id. Only retry a public 404 in the
+  // protected workspace; public requests never carry staff scope.
+  useEffect(() => {
+    if (!staffMode && error?.status === 404 && user && !user.mustChangePassword && id) {
+      navigate(`/staff/condos/${encodeURIComponent(id)}`, { replace: true });
+    }
+  }, [error, id, navigate, staffMode, user]);
 
   const backButton = (
     <Button
       component={RouterLink}
-      to="/condos"
+      to={staffMode ? "/staff/inventory" : "/condos"}
       sx={{ alignSelf: "flex-start" }}
     >
-      ← Back to listings
+      ← Back to {staffMode ? "inventory" : "listings"}
     </Button>
   );
 const mapsUrl = safeHttpsUrl(listing?.googleMapsUrl);
+  const Layout = staffMode ? AppShell : PublicLayout;
   return (
-    <AppShell>
-      <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
+    <Layout>
+      <Container component={staffMode ? 'div' : 'main'} maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
         {backButton}
         {loading ? <LoadingState label="Loading listing…" /> : null}
         {!loading && error?.status === 404 ? (
@@ -157,7 +167,7 @@ const mapsUrl = safeHttpsUrl(listing?.googleMapsUrl);
               >
                 {formatPrice(listing.price)}
               </Typography>
-              {user && listing.status ? (
+              {staffMode && listing.status ? (
                 <Chip
                   label={listing.status}
                   color={
@@ -181,7 +191,7 @@ const mapsUrl = safeHttpsUrl(listing?.googleMapsUrl);
                   Click to view on Google Maps 
                 </Button>
               ) : null}
-              {user ? (
+              {staffMode ? (
                 <Button
                   component={RouterLink}
                   to={`/condos/${encodeURIComponent(listing.id)}/edit`}
@@ -197,7 +207,7 @@ const mapsUrl = safeHttpsUrl(listing?.googleMapsUrl);
                   ["Bedrooms", listing.bedrooms],
                   ["Bathrooms", listing.bathrooms],
                   ["Size", `${listing.size.toLocaleString()} m²`],
-                  ["Owner", listing.ownerName],
+                  ...(staffMode ? [["Owner", listing.ownerName] as const] : []),
                 ] as const
               ).map(([label, value]) => (
                 <Grid key={label} size={{ xs: 6, sm: 3 }}>
@@ -273,7 +283,7 @@ const mapsUrl = safeHttpsUrl(listing?.googleMapsUrl);
                 </Grid>
               </Box>
             ) : null}
-            <Card>
+            {staffMode ? <Card>
               <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
                 <Typography variant="h6" gutterBottom>
                   Contact channels
@@ -297,7 +307,7 @@ const mapsUrl = safeHttpsUrl(listing?.googleMapsUrl);
                   </Typography>
                 )}
               </CardContent>
-            </Card>
+            </Card> : null}
             <Card>
               <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
                 <Typography variant="h6" gutterBottom>
@@ -359,6 +369,6 @@ const mapsUrl = safeHttpsUrl(listing?.googleMapsUrl);
           {successMessage}
         </Alert>
       </Snackbar>
-    </AppShell>
+    </Layout>
   );
 }

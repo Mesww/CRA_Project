@@ -109,16 +109,16 @@ export function CondoFormPage() {
       const saved = editing ? await updateCondo(id!, payload as CondoUpdateInput) : await createCondo(payload as CondoCreateInput)
       setSavedListing(saved)
       const message = editing ? 'Condo listing updated successfully.' : 'Condo listing created successfully.'
-      if (editing) navigate(`/condos/${encodeURIComponent(saved.id)}`, { state: { successMessage: message } })
+      if (editing) navigate(`/staff/condos/${encodeURIComponent(saved.id)}`, { state: { successMessage: message } })
       else navigate(`/condos/${encodeURIComponent(saved.id)}/edit`, { replace: true, state: { successMessage: 'Listing saved. You can now add photos.' } })
     } catch (caught) { setSubmitError(caught instanceof ApiError ? caught.message : 'Unable to save this listing.') } finally { setSubmitting(false) }
   }
 
   if (loading) return <AppShell><Container maxWidth="lg" sx={{ py: 5 }}><LoadingState label="Loading listing…" /></Container></AppShell>
-  if (loadError) return <AppShell><Container maxWidth="lg" sx={{ py: 5 }}>{loadError.status === 404 ? <Stack spacing={2}><Typography variant="h4">Listing not found</Typography><Typography color="text.secondary">This condo may have been removed.</Typography><Button onClick={() => navigate('/condos')}>Back to listings</Button></Stack> : <ErrorState message={loadError.message} onRetry={() => navigate(0)} />}</Container></AppShell>
+  if (loadError) return <AppShell><Container maxWidth="lg" sx={{ py: 5 }}>{loadError.status === 404 ? <Stack spacing={2}><Typography variant="h4">Listing not found</Typography><Typography color="text.secondary">This condo may have been removed.</Typography><Button onClick={() => navigate('/staff/inventory')}>Back to inventory</Button></Stack> : <ErrorState message={loadError.message} onRetry={() => navigate(0)} />}</Container></AppShell>
 
   return <AppShell><Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
-    <Button onClick={() => navigate(editing ? `/condos/${id}` : '/condos')} sx={{ mb: 2 }}>← {editing ? 'Cancel' : 'Back to listings'}</Button>
+    <Button onClick={() => navigate(editing ? `/staff/condos/${id}` : '/staff/inventory')} sx={{ mb: 2 }}>← {editing ? 'Cancel' : 'Back to inventory'}</Button>
     <Stack spacing={0.75} sx={{ mb: 3 }}><Typography variant="overline" color="primary.main" sx={{ fontWeight: 700, letterSpacing: '0.12em' }}>{editing ? 'EDIT LISTING' : 'NEW LISTING'}</Typography><Typography variant="h3" component="h1" sx={{ fontSize: { xs: '2rem', sm: '3rem' }, letterSpacing: '-0.04em' }}>{editing ? 'Edit condo listing' : 'Add a condo listing'}</Typography><Typography color="text.secondary">Keep the listing information clear and up to date.</Typography></Stack>
     <Box component="form" onSubmit={submit}><Stack spacing={2.5}>
       {successMessage ? <Alert severity="success" onClose={() => navigate(location.pathname, { replace: true, state: null })}>{successMessage}</Alert> : null}
@@ -132,7 +132,7 @@ export function CondoFormPage() {
       <Card><CardContent sx={{ p: { xs: 2, sm: 3 } }}><Typography variant="h6" gutterBottom>Location</Typography><Grid container spacing={2}><Grid size={{ xs: 12, sm: 6 }}><TextField label="Latitude" type="number" value={draft.latitude} onChange={(e) => update('latitude', e.target.value)} fullWidth slotProps={{ htmlInput: { min: -90, max: 90, step: 'any' } }} /></Grid><Grid size={{ xs: 12, sm: 6 }}><TextField label="Longitude" type="number" value={draft.longitude} onChange={(e) => update('longitude', e.target.value)} fullWidth slotProps={{ htmlInput: { min: -180, max: 180, step: 'any' } }} /></Grid><Grid size={12}><TextField label="Google Maps sharing URL" type="url" value={draft.googleMapsUrl} onChange={(e) => update('googleMapsUrl', e.target.value)} fullWidth helperText="Paste the Google Maps listing or sharing link." /></Grid></Grid></CardContent></Card>
       {editing && user ? <FormControl fullWidth><InputLabel id="listing-status-label">Listing status</InputLabel><Select labelId="listing-status-label" label="Listing status" value={status} onChange={e => setStatus(e.target.value as typeof status)}><MenuItem value="draft">Draft</MenuItem><MenuItem value="published">Published</MenuItem><MenuItem value="archived">Archived</MenuItem></Select></FormControl> : null}
       {editing && user && savedListing ? <CondoPhotoManager listing={savedListing} onListingChange={setSavedListing} /> : null}
-      <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'flex-end' }}><Button type="button" onClick={() => navigate(editing ? `/condos/${id}` : '/condos')} disabled={submitting}>Cancel</Button><Button type="submit" variant="contained" disabled={submitting}>{submitting ? 'Saving…' : editing ? 'Save changes' : 'Create listing'}</Button></Stack>
+      <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'flex-end' }}><Button type="button" onClick={() => navigate(editing ? `/staff/condos/${id}` : '/staff/inventory')} disabled={submitting}>Cancel</Button><Button type="submit" variant="contained" disabled={submitting}>{submitting ? 'Saving…' : editing ? 'Save changes' : 'Create listing'}</Button></Stack>
     </Stack></Box>
   </Container></AppShell>
 }

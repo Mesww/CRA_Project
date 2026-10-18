@@ -1,8 +1,10 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+
 html {
   min-width: 320px;
 }
 
 body {
   margin: 0;
-  background: #f5f7f8;
+  background: #F6F1ED;
 }

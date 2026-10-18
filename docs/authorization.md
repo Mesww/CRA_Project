@@ -3,9 +3,13 @@
 ## Roles and sessions
 
 Visitors can read published condo listings and their details without signing in.
-Those details include the owner name and contact channels. Moderators can manage
-all listings and post templates. Admins have those permissions and can manage
-moderator accounts. There is no public registration route.
+Public list and detail responses retain the existing response shape but return
+empty `ownerName` and `contactChannels` values and omit `status`. Owner and
+contact-channel filters, and owner sorting, require staff scope. Public general
+search matches property codes and condo names only; staff search also matches
+owner names. Moderators can manage all listings and post templates. Admins have
+those permissions and can manage moderator accounts. There is no public
+registration route.
 
 The admin signs in with `ADMIN_USERNAME` and `ADMIN_PASSWORD` from the backend
 environment. The admin password is never written to the database. Moderator
@@ -38,7 +42,7 @@ Unpublished public listing details return 404.
 
 `GET /api/condo` keeps its paginated `{ data, total, limit, offset }` response,
 filtering to `published` for visitors. `GET /api/condo/:id` returns a published
-listing with the existing fields plus `status`. Staff append `?scope=staff` to
+listing with public fields. Staff append `?scope=staff` to
 either route to see draft, published, and archived listings; only the staff list
 accepts a `status` filter. The server enforces visibility even when callers
 bypass the frontend.
@@ -51,7 +55,8 @@ parameters. Filterable fields and operators are:
 | Field | Operators |
 | --- | --- |
 | `id` | `equals` |
-| `propertyCode`, `condoName`, `ownerName` | `contains`, `equals`, `startsWith`, `endsWith` (case-insensitive) |
+| `propertyCode`, `condoName` | `contains`, `equals`, `startsWith`, `endsWith` (case-insensitive) |
+| `ownerName` (staff scope only) | `contains`, `equals`, `startsWith`, `endsWith` (case-insensitive) |
 | `price`, `bedrooms`, `bathrooms`, `size` | `=`, `!=`, `>`, `>=`, `<`, `<=` |
 | `createdAt` | `is`, `after`, `onOrAfter`, `before`, `onOrBefore` |
 | `status` | `is` (staff scope only) |
@@ -61,8 +66,9 @@ accepts a positive bigint. Dates use real `YYYY-MM-DD` calendar dates in UTC.
 `is` matches the entire selected UTC day; `after` and `onOrBefore` exclude and
 include that full day, respectively. Invalid filters return 400. The response
 `total` counts all matching listings before `limit` and `offset` are applied.
-The CondoList grid exposes these filters from each data column menu. Editing a
-filter sends a new list request only after Apply; Cancel discards the edit.
+The staff inventory grid at `/staff/inventory` exposes these filters from each
+data column menu. Editing a filter sends a new list request only after Apply;
+Cancel discards the edit.
 Each column has a Clear filter action, and the form's Clear all filters action
 resets both form and column filters.
 

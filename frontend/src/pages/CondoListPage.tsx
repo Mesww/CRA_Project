@@ -592,10 +592,10 @@ export function CondoListPage() {
                 letterSpacing: "-0.04em",
               }}
             >
-              Find your next condo
+              Property inventory
             </Typography>
             <Typography color="text.secondary">
-              Search the inventory by property, dimensions, and price.
+              Manage listings, availability, and marketing posts in one place.
             </Typography>
           </Stack>
           {user ? (
@@ -736,7 +736,7 @@ export function CondoListPage() {
               width: "100%",
               overflow: "auto",
               bgcolor: "background.paper",
-              border: "1px solid #e5e7eb",
+              border: "1px solid #EAE6E3",
               borderRadius: 3,
             }}
           >
@@ -766,13 +766,14 @@ export function CondoListPage() {
               }}
               pageSizeOptions={[10, 25, 50, 100]}
               onRowClick={(params) =>
-                navigate(`/condos/${encodeURIComponent(params.id.toString())}`)
+                navigate(`/staff/condos/${encodeURIComponent(params.id.toString())}`)
               }
               sx={{
                 minWidth: 900,
                 border: 0,
                 "& .MuiDataGrid-row": { cursor: "pointer" },
-                p: 1,
+                '& .MuiDataGrid-columnHeaders': { bgcolor: '#F6F1ED' },
+                '& .MuiDataGrid-cell': { borderColor: '#EAE6E3' },
               }}
               localeText={{ noRowsLabel: "No condos match your filters." }}
             />

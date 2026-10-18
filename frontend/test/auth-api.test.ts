@@ -57,7 +57,7 @@ describe('staff API session contract', () => {
     expect(authorization).toBe('Bearer session-fake')
   })
 
-  test('staff detail requests include scope and template edits keep keys immutable', async () => {
+  test('public detail stays in public scope with a staff session; staff detail includes scope', async () => {
     installSession()
     token = 'session-fake'
     const observed: Array<{ url: string; body: unknown }> = []
@@ -66,9 +66,11 @@ describe('staff API session contract', () => {
       if (String(input).includes('post-templates')) return Response.json({ id: '7', key: 'standard-listing', name: 'Updated', locale: 'th', content: '{{condoName}}' })
       return Response.json({ id: '10', propertyCode: 'C-010', condoName: 'Rama Place', price: 1, bedrooms: 1, bathrooms: 1, size: 30, ownerName: 'Owner', contactChannels: {}, details: {}, status: 'draft', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
     }
+    await fetchCondo('10')
     await fetchCondo('10', undefined, true)
     await updateTemplate('7', { name: 'Updated' })
-    expect(new URL(observed[0].url, 'http://local').searchParams.get('scope')).toBe('staff')
-    expect(observed[1].body).toEqual({ name: 'Updated' })
+    expect(new URL(observed[0].url, 'http://local').searchParams.get('scope')).toBeNull()
+    expect(new URL(observed[1].url, 'http://local').searchParams.get('scope')).toBe('staff')
+    expect(observed[2].body).toEqual({ name: 'Updated' })
   })
 })

@@ -1,18 +1,19 @@
-Color Palette: Dusty Rose & Mocha
+# UNORA frontend palette
 
-Primary Colors
-1. Dusty Rose 15% ratio
-- Hex: #C9A7A1
-2. Mocha 20% ratio
-- Hex: #6B544C
+The public site and staff workspace share these colors. The implemented sources
+are the MUI theme in [App.tsx](../../frontend/src/App.tsx) and the public styles
+in [public.css](../../frontend/src/public.css).
 
-Secondary Colors
-3. Blush Beige 10% ratio 
-- Hex: #E8D8D3
-4. Oat Cream 50% ratio
-- Hex: #F6F1ED
-5. Warm Taupe 5%  ratio
-- Hex: #B89C93
-6. Charcoal Brown 5%  ratio
-- Hex: #3F3430
+| Role | Color | Use |
+| --- | --- | --- |
+| Primary background | `#F6F1ED` | Public pages and staff workspace background |
+| Main surface | `#FFFFFF` | Search panel, cards, and staff surfaces |
+| Dusty rose | `#C9A7A1` | Brand accent |
+| Mocha | `#6B544C` | MUI primary color and supporting text |
+| Blush beige | `#E8D8D3` | Soft brand tint |
+| Charcoal brown | `#3F3430` | Main text |
+| Light border | `#EAE6E3` | Dividers and card borders |
 
+The public hero and buttons use additional warm rose tones defined in
+`public.css`. The font stack uses Plus Jakarta Sans and IBM Plex Sans Thai,
+followed by sans-serif fallbacks.
