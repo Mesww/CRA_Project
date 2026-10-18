@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Alert, CircularProgress } from "@mui/material";
+import { Alert } from "@mui/material";
 import { fetchCondos, isAbortError } from "../api/client";
 import { ApiError, type CondoListing, type CondoListQuery } from "../api/types";
 import { CondoPhotoImage } from "../components/CondoPhotoImage";
@@ -47,7 +47,7 @@ export function PublicCondoPage() {
   const [page, setPage] = useState(0);
   const [rows, setRows] = useState<CondoListing[]>([]);
   const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [settledRequestKey, setSettledRequestKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [queryTick, setQueryTick] = useState(0);
@@ -55,27 +55,26 @@ export function PublicCondoPage() {
     () => buildCondoListQuery(applied, sort, page, pageSize),
     [applied, sort, page],
   );
+  const queryIdentity = JSON.stringify(query);
+  const requestKey = `${queryIdentity}:${queryTick}`;
+  const loading = settledRequestKey !== requestKey;
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const refreshing = loading && hasLoaded;
 
   useEffect(() => {
     const controller = new AbortController();
-    void Promise.resolve().then(() => {
-      if (!controller.signal.aborted) {
-        setLoading(true);
-        setError(null);
-      }
-    });
     void fetchCondos(query, controller.signal, false)
       .then((response) => {
         if (controller.signal.aborted) return;
+        setError(null);
         setRows(response.data);
         setTotal(response.total);
+        setHasLoaded(true);
         if (response.offset !== query.offset || response.limit !== query.limit)
           setError("The service returned inconsistent pagination data.");
       })
       .catch((caught: unknown) => {
         if (controller.signal.aborted || isAbortError(caught)) return;
-        setRows([]);
-        setTotal(0);
         setError(
           caught instanceof ApiError
             ? caught.message
@@ -83,10 +82,10 @@ export function PublicCondoPage() {
         );
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) setSettledRequestKey(requestKey);
       });
     return () => controller.abort();
-  }, [query, queryTick]);
+  }, [query, queryTick, requestKey]);
 
   const change = (key: keyof FilterDraft, value: string) =>
     setDraft((old) => ({ ...old, [key]: value }));
@@ -119,7 +118,7 @@ export function PublicCondoPage() {
 
   return (
     <PublicLayout>
-      <main>
+      <main className="unora-condo-page">
         <section
           className={`unora-hero`}
           id="home"
@@ -318,7 +317,7 @@ export function PublicCondoPage() {
                 : `${total} ${total === 1 ? "space" : "spaces"} to explore`}
             </p>
           </div>
-          {error && (
+          {error && !loading && (
             <Alert
               severity="error"
               action={
@@ -330,10 +329,38 @@ export function PublicCondoPage() {
               {error}
             </Alert>
           )}
-          {loading ? (
-            <div className="public-loading" role="status">
-              <CircularProgress size={24} />
-              <span>Finding places you’ll love</span>
+          {refreshing && (
+            <p className="condo-refresh-status" role="status" aria-label="Refreshing condo listings">
+              Updating condo listings…
+            </p>
+          )}
+          {!hasLoaded && loading ? (
+            <div
+              className="unora-grid"
+              role="status"
+              aria-label="Loading condo listings"
+            >
+              <span className="condo-skeleton-status-text">Loading condo listings</span>
+              {Array.from({ length: pageSize }, (_, index) => (
+                <article
+                  className="condo-card condo-card-skeleton"
+                  key={index}
+                  aria-hidden="true"
+                >
+                  <div className="card-image-link condo-skeleton-image" />
+                  <div className="card-copy">
+                    <div className="condo-skeleton-title-row">
+                      <span className="condo-skeleton-block condo-skeleton-title" />
+                      <span className="condo-skeleton-block condo-skeleton-map" />
+                    </div>
+                    <div className="condo-skeleton-block condo-skeleton-meta" />
+                    <div className="card-foot">
+                      <span className="condo-skeleton-block condo-skeleton-price" />
+                      <span className="condo-skeleton-block condo-skeleton-link" />
+                    </div>
+                  </div>
+                </article>
+              ))}
             </div>
           ) : !error && rows.length === 0 ? (
             <div className="public-empty">
@@ -343,16 +370,16 @@ export function PublicCondoPage() {
               <button onClick={reset}>Clear filters</button>
             </div>
           ) : (
-            <div className="unora-grid">
+            <div className={`unora-grid${refreshing ? " is-refreshing" : ""}`} aria-busy={refreshing}>
               {rows.map((listing) => (
                 <CondoCard key={listing.id} listing={listing} />
               ))}
             </div>
           )}
-          {!loading && !error && total > pageSize && (
+          {total > pageSize && (
             <nav className="pagination" aria-label="Listing pages">
               <button
-                disabled={page === 0}
+                disabled={loading || page === 0}
                 onClick={() => setPage(page - 1)}
                 aria-label="Previous page"
               >
@@ -362,7 +389,7 @@ export function PublicCondoPage() {
                 Page {page + 1} of {totalPages}
               </span>
               <button
-                disabled={page + 1 >= totalPages}
+                disabled={loading || page + 1 >= totalPages}
                 onClick={() => setPage(page + 1)}
                 aria-label="Next page"
               >

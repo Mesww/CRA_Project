@@ -87,6 +87,31 @@
   padding:0 0 20px;
   position:relative;
 }
+.unora-condo-page .unora-hero-stage,
+.unora-condo-page .unora-search,
+.unora-condo-page .unora-listings,
+.unora-condo-page .unora-about {
+  animation: unora-condo-enter .55s ease-out both;
+}
+.unora-condo-page .unora-search {
+  animation-delay: .12s;
+}
+.unora-condo-page .unora-listings {
+  animation-delay: .24s;
+}
+.unora-condo-page .unora-about {
+  animation-delay: .36s;
+}
+@keyframes unora-condo-enter {
+  from {
+    opacity:0;
+    translate:0 12px;
+  }
+  to {
+    opacity:1;
+    translate:0 0;
+  }
+}
 .unora-hero-stage {
   position:relative;
   display:grid;
@@ -352,6 +377,7 @@
   max-width:1440px;
   margin:0 auto;
   padding:45px 6.2% 95px;
+  min-height:620px;
   background:#fff
 }
 .list-heading {
@@ -377,7 +403,18 @@
 .unora-grid {
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:24px
+  gap:24px;
+  min-height:300px;
+  transition:opacity .18s ease
+}
+.unora-grid.is-refreshing {
+  opacity:.58;
+  pointer-events:none
+}
+.condo-refresh-status {
+  margin:0 0 12px;
+  color:#8c8079;
+  font-size:11px
 }
 .condo-card {
   border:1px solid var(--line);
@@ -392,9 +429,84 @@
 }
 .card-image-link {
   display:block;
-  height:215px;
+  aspect-ratio:1.6 / 1;
   overflow:hidden;
   background:#eee7e1
+}
+.unora-condo-page .card-image-link > [aria-label^="Loading "] {
+  position:relative;
+  overflow:hidden
+}
+.unora-condo-page .card-image-link > [aria-label^="Loading "]::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:linear-gradient(105deg,transparent 25%,rgba(255,255,255,.62) 48%,transparent 70%);
+  background-size:220% 100%;
+  animation:unora-condo-shimmer 1.5s ease-in-out infinite
+}
+.unora-condo-page .card-image-link > [aria-label^="Loading "] > [aria-label^="Loading "] {
+  visibility:hidden
+}
+.condo-card-skeleton {
+  pointer-events:none
+}
+.condo-skeleton-status-text {
+  position:absolute;
+  width:1px;
+  height:1px;
+  padding:0;
+  margin:-1px;
+  overflow:hidden;
+  clip:rect(0,0,0,0);
+  white-space:nowrap;
+  border:0
+}
+.condo-skeleton-image,
+.condo-skeleton-block {
+  background:linear-gradient(105deg,#eee9e5 25%,#f8f6f4 48%,#eee9e5 70%);
+  background-size:220% 100%;
+  animation:unora-condo-shimmer 1.5s ease-in-out infinite
+}
+.condo-skeleton-title-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px
+}
+.condo-skeleton-block {
+  display:block;
+  border-radius:3px
+}
+.condo-skeleton-title {
+  width:68%;
+  height:17px
+}
+.condo-skeleton-map {
+  width:15px;
+  height:15px;
+  border-radius:50%
+}
+.condo-skeleton-meta {
+  width:76%;
+  height:10px;
+  margin:9px 0 16px
+}
+.condo-card-skeleton .card-foot {
+  min-height:29px
+}
+.condo-skeleton-price {
+  width:43%;
+  height:16px
+}
+.condo-skeleton-link {
+  width:24%;
+  height:10px
+}
+@keyframes unora-condo-shimmer {
+  from { background-position:100% 0 }
+  to { background-position:-120% 0 }
 }
 .card-image-link img {
   transition:transform .35s
@@ -755,7 +867,8 @@
     grid-column:1/-1
   }
   .unora-listings {
-    padding:36px 20px 60px
+    padding:36px 20px 60px;
+    min-height:560px
   }
   .list-heading {
     align-items:start;
@@ -777,7 +890,8 @@
   }
   .unora-grid {
     grid-template-columns:1fr;
-    gap:12px
+    gap:12px;
+    min-height:420px
   }
   .condo-card {
     display:grid;
@@ -785,8 +899,13 @@
     min-height:132px
   }
   .card-image-link {
+    aspect-ratio:116 / 132;
     height:100%;
     min-height:132px
+  }
+  .condo-skeleton-image {
+    height:150px;
+    min-height:150px
   }
   .card-image-link img,.photo-fallback {
     height:100%;
@@ -874,6 +993,23 @@
   }
 }
 @media(prefers-reduced-motion:reduce) {
+  .unora-condo-page .card-image-link > [aria-label^="Loading "]::after,
+  .unora-condo-page .condo-skeleton-image,
+  .unora-condo-page .condo-skeleton-block {
+    animation:none;
+    background:#eee9e5
+  }
+  .unora-condo-page .card-image-link > [aria-label^="Loading "]::after {
+    display:none
+  }
+  .unora-condo-page .unora-hero-stage,
+  .unora-condo-page .unora-search,
+  .unora-condo-page .unora-listings,
+  .unora-condo-page .unora-about {
+    animation:none;
+    opacity:1;
+    translate:none;
+  }
   .unora-page * {
     scroll-behavior:auto!important;
     transition:none!important

@@ -5,7 +5,9 @@ listing details at `/condos/:id`. The public catalog uses published API listings
 server-side search, range filters, sorting, and pagination. The hero's interior
 image is a generated brand image based on the supplied UNORA design reference;
 it does not represent a listing. Listing cards use the listing's own photo or
-a neutral no-photo state.
+a neutral no-photo state. The catalog shows card-shaped placeholders on the
+initial load, then keeps existing cards visible while pages or filters refresh.
+Each card's photo area shimmers until its photo loads.
 
 The public search matches condo names and property codes. Its primary controls
 cover search text, budget, and minimum bedrooms; the expanded filters add price,
