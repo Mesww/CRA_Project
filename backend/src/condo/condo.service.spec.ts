@@ -19,6 +19,10 @@ function makeQueryBuilder() {
       calls.push({ method: 'orderBy', args });
       return builder;
     }),
+    addOrderBy: vi.fn((...args: unknown[]) => {
+      calls.push({ method: 'addOrderBy', args });
+      return builder;
+    }),
     skip: vi.fn((...args: unknown[]) => {
       calls.push({ method: 'skip', args });
       return builder;
@@ -152,8 +156,21 @@ describe('CondoService', () => {
       { details: '{"floor":4}' },
     );
     expect(queryBuilder.orderBy).toHaveBeenCalledWith('listing.price', 'ASC');
+    expect(queryBuilder.addOrderBy).toHaveBeenCalledWith('listing.id', 'DESC');
     expect(queryBuilder.take).toHaveBeenCalledWith(10);
     expect(queryBuilder.skip).toHaveBeenCalledWith(5);
+  });
+
+  it('sorts added and staff status columns in the database before paginating', async () => {
+    const { service, queryBuilder } = makeService();
+
+    await service.findAll({ sortBy: 'createdAt', sortOrder: 'desc', limit: '25', offset: '25' });
+    expect(queryBuilder.orderBy).toHaveBeenCalledWith('listing.createdAt', 'DESC');
+    expect(queryBuilder.skip).toHaveBeenCalledWith(25);
+    expect(queryBuilder.take).toHaveBeenCalledWith(25);
+
+    await service.findAll({ sortBy: 'status', sortOrder: 'asc' }, true);
+    expect(queryBuilder.orderBy).toHaveBeenCalledWith('listing.status', 'ASC');
   });
 
   it('limits public queries to published listings and supports staff state filters', async () => {
@@ -164,6 +181,66 @@ describe('CondoService', () => {
     queryBuilder.calls.length = 0;
     await service.findAll({ status: 'archived' }, true);
     expect(queryBuilder.andWhere).toHaveBeenCalledWith('listing.status = :status', { status: 'archived' });
+  });
+
+  it('composes validated column filters with existing filters before count and pagination', async () => {
+    const { service, queryBuilder } = makeService();
+    const filters = JSON.stringify([
+      { field: 'condoName', operator: 'contains', value: 'Loft_%' },
+      { field: 'price', operator: '>=', value: '1000' },
+    ]);
+    await service.findAll({ columnFilters: filters, minPrice: '500', limit: '3', offset: '6' });
+
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      'listing.condoName ILIKE :columnFilter0', { columnFilter0: '%Loft\\_\\%%' },
+    );
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      'listing.price >= :columnFilter1', { columnFilter1: 1000 },
+    );
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      'listing.price >= :priceMin', { priceMin: 500 },
+    );
+    expect(queryBuilder.skip).toHaveBeenCalledWith(6);
+    expect(queryBuilder.take).toHaveBeenCalledWith(3);
+  });
+
+  it('uses UTC calendar-day boundaries for createdAt filters', async () => {
+    const { service, queryBuilder } = makeService();
+    await service.findAll({ columnFilters: '[{"field":"createdAt","operator":"is","value":"2024-02-29"}]' });
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      'listing.createdAt >= :columnFilter0 AND listing.createdAt < :columnFilter0End',
+      { columnFilter0: '2024-02-29T00:00:00.000Z', columnFilter0End: '2024-03-01T00:00:00.000Z' },
+    );
+    queryBuilder.calls.length = 0;
+    await service.findAll({ columnFilters: '[{"field":"createdAt","operator":"after","value":"2024-12-31"}]' });
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      'listing.createdAt >= :columnFilter0End',
+      { columnFilter0: '2024-12-31T00:00:00.000Z', columnFilter0End: '2025-01-01T00:00:00.000Z' },
+    );
+    await service.findAll({ columnFilters: '[{"field":"createdAt","operator":"is","value":"0001-01-01"}]' });
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      'listing.createdAt >= :columnFilter0 AND listing.createdAt < :columnFilter0End',
+      { columnFilter0: '0001-01-01T00:00:00.000Z', columnFilter0End: '0001-01-02T00:00:00.000Z' },
+    );
+  });
+
+  it('rejects malformed column filter shapes, values, and public status filters', async () => {
+    const { service } = makeService();
+    const invalidFilters = [
+      '{', 'null', '[{}]', '[{"field":"unknown","operator":"equals","value":"x"}]',
+      '[{"field":"id","operator":"equals","value":"0"}]',
+      '[{"field":"size","operator":">=","value":"0"}]',
+      '[{"field":"createdAt","operator":"is","value":"2023-02-29"}]',
+      '[{"field":"condoName","operator":"contains","value":"   "}]',
+      JSON.stringify(Array.from({ length: 21 }, () => ({ field: 'price', operator: '=', value: '1' }))),
+    ];
+    for (const columnFilters of invalidFilters) {
+      await expect(service.findAll({ columnFilters })).rejects.toMatchObject({ status: 400 });
+    }
+    await expect(service.findAll({ columnFilters: '[{"field":"status","operator":"is","value":"draft"}]' }))
+      .rejects.toMatchObject({ status: 400 });
+    await expect(service.findAll({ columnFilters: '[{"field":"status","operator":"is","value":"draft"}]' }, true))
+      .resolves.toMatchObject({ data: [], total: 0 });
   });
 
   it('hides nonpublished listing details from public reads and permits staff access', async () => {
@@ -179,7 +256,7 @@ describe('CondoService', () => {
 
   it('rejects malformed and out-of-range listing queries', async () => {
     const { service } = makeService();
-    await expect(service.findAll({ sortBy: 'createdAt' })).rejects.toMatchObject({ status: 400 });
+    await expect(service.findAll({ sortBy: 'updatedAt' })).rejects.toMatchObject({ status: 400 });
     await expect(service.findAll({ limit: '101' })).rejects.toMatchObject({ status: 400 });
     await expect(service.findAll({ minSize: '9', maxSize: '2' })).rejects.toMatchObject({ status: 400 });
     await expect(service.findAll({ details: '[]' })).rejects.toMatchObject({ status: 400 });

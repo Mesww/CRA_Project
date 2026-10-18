@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, INestApplication, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
@@ -8,6 +8,8 @@ import { DatabaseService } from './../src/database/database.service.js';
 import { CondoListing } from './../src/condo/entities/condo-listing.entity.js';
 import { CondoAttributeDefinition } from './../src/condo/entities/condo-attribute-definition.entity.js';
 import { CondoPostTemplate } from './../src/condo/entities/condo-post-template.entity.js';
+import { CondoPhoto } from './../src/condo/entities/condo-photo.entity.js';
+import { CondoPhotoService } from './../src/condo/condo-photo.service.js';
 import { AuthService } from './../src/auth/auth.service.js';
 
 process.env.POSTGRES_HOST ??= 'localhost';
@@ -17,6 +19,7 @@ process.env.POSTGRES_USER ??= 'postgres';
 process.env.POSTGRES_PASSWORD ??= 'test-password';
 process.env.ADMIN_USERNAME ??= 'admin';
 process.env.ADMIN_PASSWORD ??= 'test-admin-password';
+const photoIdForE2e = '123e4567-e89b-42d3-a456-426614174000';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -49,6 +52,26 @@ describe('AppController (e2e)', () => {
     find: vi.fn().mockResolvedValue([]),
     findOneBy: vi.fn(),
   };
+  const condoPhotos = { find: vi.fn().mockResolvedValue([]), findOneBy: vi.fn() };
+  const photoService = {
+    hydrate: vi.fn(async (listings: Array<{ id: string }>) => listings.map((listing) => ({ ...listing, photos: [] }))),
+    hydrateOne: vi.fn(async (listing: { id: string }) => ({ ...listing, photos: [] })),
+    read: vi.fn(async (_listingId: string, _photoId: string, staff: boolean) => {
+      if (!staff) throw new NotFoundException();
+      return { bytes: Buffer.from('staff photo'), mimeType: 'image/jpeg' as const };
+    }),
+    add: vi.fn((_listingId: string, file: { buffer: Buffer } | undefined) => {
+      if (!file) throw new BadRequestException('Photo is required');
+      return { id: photoIdForE2e, url: `/api/condo/1/photos/${photoIdForE2e}/file`, position: 0, isCover: true };
+    }),
+    replace: vi.fn((_listingId: string, _photoId: string, file: { buffer: Buffer } | undefined) => {
+      if (!file) throw new BadRequestException('Photo is required');
+      return { id: photoIdForE2e, url: `/api/condo/1/photos/${photoIdForE2e}/file`, position: 0, isCover: true };
+    }),
+    reorder: vi.fn(),
+    setCover: vi.fn(),
+    remove: vi.fn(),
+  };
   const auth = {
     resolve: vi.fn(async (header: string | undefined) => {
       if (header === 'Bearer admin-test') return { role: 'admin', id: null, username: 'admin', mustChangePassword: false };
@@ -67,6 +90,7 @@ describe('AppController (e2e)', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     condoListings.findOneBy.mockReset();
+    condoPhotos.find.mockResolvedValue([]);
     condoQueryBuilder.andWhere.mockReturnValue(condoQueryBuilder);
     condoQueryBuilder.orderBy.mockReturnValue(condoQueryBuilder);
     condoQueryBuilder.skip.mockReturnValue(condoQueryBuilder);
@@ -88,6 +112,10 @@ describe('AppController (e2e)', () => {
       .useValue(condoDefinitions)
       .overrideProvider(getRepositoryToken(CondoPostTemplate))
       .useValue(condoPostTemplates)
+      .overrideProvider(getRepositoryToken(CondoPhoto))
+      .useValue(condoPhotos)
+      .overrideProvider(CondoPhotoService)
+      .useValue(photoService)
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -135,6 +163,14 @@ describe('AppController (e2e)', () => {
     await request(app.getHttpServer()).get('/api/condo?scope=staff').expect(401);
     await request(app.getHttpServer()).get('/api/condo?scope=staff').set('Authorization', 'Bearer mod-test').expect(200);
     await request(app.getHttpServer()).get('/api/condo?scope=staff').set('Authorization', 'Bearer forced-test').expect(403);
+
+    const statusFilter = JSON.stringify([{ field: 'status', operator: 'is', value: 'draft' }]);
+    await request(app.getHttpServer()).get('/api/condo').query({ columnFilters: statusFilter }).expect(400);
+    await request(app.getHttpServer()).get('/api/condo').query({ scope: 'staff', columnFilters: statusFilter })
+      .set('Authorization', 'Bearer mod-test').expect(200);
+    expect(condoQueryBuilder.andWhere).toHaveBeenCalledWith(
+      'listing.status = :columnFilter0', { columnFilter0: 'draft' },
+    );
   });
 
   it('/api/condo maps validation, duplicate, and not-found errors', async () => {
@@ -167,7 +203,60 @@ describe('AppController (e2e)', () => {
     await request(app.getHttpServer()).get('/api/condo/10').expect(404);
     await request(app.getHttpServer()).get('/api/condo/10?scope=staff').expect(401);
     await request(app.getHttpServer()).get('/api/condo/10?scope=staff').set('Authorization', 'Bearer forced-test').expect(403);
-    await request(app.getHttpServer()).get('/api/condo/10?scope=staff').set('Authorization', 'Bearer mod-test').expect(200).expect(draft);
+    await request(app.getHttpServer()).get('/api/condo/10?scope=staff').set('Authorization', 'Bearer mod-test').expect(200).expect({ ...draft, photos: [] });
+  });
+
+  it('keeps private photo URLs hidden and allows staff previews', async () => {
+    const url = '/api/condo/10/photos/123e4567-e89b-42d3-a456-426614174000/file';
+    await request(app.getHttpServer()).get(url).expect(404);
+    await request(app.getHttpServer()).get(url).set('Authorization', 'Bearer forced-test').expect(404);
+    await request(app.getHttpServer()).get(url).set('Authorization', 'Bearer mod-test')
+      .expect(200).expect('Content-Type', 'image/jpeg').expect('X-Content-Type-Options', 'nosniff')
+      .expect('Cache-Control', 'private, no-store')
+      .expect((response) => expect(response.body.toString()).toBe('staff photo'));
+    expect(photoService.read).toHaveBeenNthCalledWith(1, '10', '123e4567-e89b-42d3-a456-426614174000', false);
+    expect(photoService.read).toHaveBeenNthCalledWith(2, '10', '123e4567-e89b-42d3-a456-426614174000', false);
+    expect(photoService.read).toHaveBeenNthCalledWith(3, '10', '123e4567-e89b-42d3-a456-426614174000', true);
+  });
+
+  it('requires completed staff authentication for every photo mutation and rejects uploads without the photo field', async () => {
+    const base = '/api/condo/1/photos';
+    const operations = [
+      () => request(app.getHttpServer()).post(base).send({}),
+      () => request(app.getHttpServer()).put(`${base}/${photoIdForE2e}`).send({}),
+      () => request(app.getHttpServer()).patch(`${base}/order`).send({ photoIds: [] }),
+      () => request(app.getHttpServer()).patch(`${base}/${photoIdForE2e}/cover`).send({}),
+      () => request(app.getHttpServer()).delete(`${base}/${photoIdForE2e}`),
+    ];
+    for (const operation of operations) await operation().expect(401);
+    for (const operation of operations) await operation().set('Authorization', 'Bearer forced-test').expect(403);
+
+    await request(app.getHttpServer()).post(base).set('Authorization', 'Bearer mod-test')
+      .field('other', 'wrong field').expect(400);
+    await request(app.getHttpServer()).put(`${base}/${photoIdForE2e}`).set('Authorization', 'Bearer mod-test')
+      .field('other', 'wrong field').expect(400);
+    expect(photoService.add).not.toHaveBeenCalled();
+    expect(photoService.replace).not.toHaveBeenCalled();
+    await request(app.getHttpServer()).post(base).set('Authorization', 'Bearer mod-test')
+      .type('form').send({}).expect(400);
+    await request(app.getHttpServer()).put(`${base}/${photoIdForE2e}`).set('Authorization', 'Bearer mod-test')
+      .type('form').send({}).expect(400);
+    expect(photoService.add).toHaveBeenCalledTimes(1);
+    expect(photoService.replace).toHaveBeenCalledTimes(1);
+
+    photoService.add.mockClear();
+    await request(app.getHttpServer()).post(base).set('Authorization', 'Bearer mod-test')
+      .attach('photo', Buffer.from('multipart image bytes'), { filename: 'unit.png', contentType: 'image/png' })
+      .expect(201).expect({ id: photoIdForE2e, url: `/api/condo/1/photos/${photoIdForE2e}/file`, position: 0, isCover: true });
+    expect(photoService.add).toHaveBeenCalledTimes(1);
+  });
+
+  it('bounds multipart uploads before they reach the photo service', async () => {
+    const base = '/api/condo/1/photos';
+    const file = Buffer.alloc(10 * 1024 * 1024 + 1, 0x01);
+    await request(app.getHttpServer()).post(base).set('Authorization', 'Bearer mod-test')
+      .attach('photo', file, { filename: 'large.png', contentType: 'image/png' }).expect(413);
+    expect(photoService.add).not.toHaveBeenCalled();
   });
 
   it('/api/condo protects templates and generation for staff', async () => {

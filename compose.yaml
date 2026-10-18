@@ -28,6 +28,9 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS in .env}
       ADMIN_USERNAME: ${ADMIN_USERNAME:?Set ADMIN_USERNAME in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      PHOTO_STORAGE_DIR: /var/lib/condo-photos
+    volumes:
+      - condo_photos:/var/lib/condo-photos
     depends_on:
       postgres:
         condition: service_healthy
@@ -62,3 +65,4 @@ services:
 
 volumes:
   postgres_data:
+  condo_photos:

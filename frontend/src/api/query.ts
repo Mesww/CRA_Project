@@ -19,6 +19,7 @@ export function serializeCondoQuery(query: CondoListQuery): string {
   setNumber('maxBathrooms', query.maxBathrooms)
   setNumber('minSize', query.minSize)
   setNumber('maxSize', query.maxSize)
+  if (query.columnFilters?.length) params.set('columnFilters', JSON.stringify(query.columnFilters))
   params.set('sortBy', query.sortBy)
   params.set('sortOrder', query.sortOrder)
   params.set('limit', String(Math.min(100, Math.max(1, query.limit))))

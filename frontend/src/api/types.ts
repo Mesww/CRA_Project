@@ -12,6 +12,8 @@ export interface CondoDetails {
   view?: string
 }
 
+export interface CondoPhoto { id: string; url: string; position: number; isCover: boolean }
+
 export interface CondoListing {
   id: string
   propertyCode: string
@@ -26,6 +28,7 @@ export interface CondoListing {
   createdAt: string
   updatedAt: string
   status?: 'draft' | 'published' | 'archived'
+  photos: CondoPhoto[]
 }
 
 export type StaffRole = 'admin' | 'moderator'
@@ -44,8 +47,12 @@ export interface MarketingTemplateResponse {
   content: string
 }
 
-export type CondoSortBy = 'id' | 'price' | 'size'
+export type CondoSortBy = 'id' | 'propertyCode' | 'condoName' | 'price' | 'bathrooms' | 'bedrooms' | 'size' | 'ownerName' | 'status' | 'createdAt'
 export type CondoSortOrder = 'asc' | 'desc'
+
+export type CondoFilterField = 'id' | 'propertyCode' | 'condoName' | 'price' | 'bedrooms' | 'bathrooms' | 'size' | 'ownerName' | 'createdAt' | 'status'
+export type CondoFilterOperator = 'equals' | 'contains' | 'startsWith' | 'endsWith' | '=' | '!=' | '>' | '>=' | '<' | '<=' | 'is' | 'after' | 'onOrAfter' | 'before' | 'onOrBefore'
+export interface CondoColumnFilter { field: CondoFilterField; operator: CondoFilterOperator; value: string }
 
 export interface CondoListQuery {
   search?: string
@@ -57,6 +64,7 @@ export interface CondoListQuery {
   maxBathrooms?: number
   minSize?: number
   maxSize?: number
+  columnFilters?: CondoColumnFilter[]
   sortBy: CondoSortBy
   sortOrder: CondoSortOrder
   limit: number

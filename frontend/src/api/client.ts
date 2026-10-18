@@ -34,14 +34,23 @@ function isIsoDate(value: unknown): value is string {
 
 function isCondoListing(value: unknown): value is CondoListing {
   if (!isRecord(value)) return false
+  const photosAreValid = value.photos === undefined || (
+    Array.isArray(value.photos) && value.photos.every((photo) => isRecord(photo) &&
+      isString(photo.id) && isString(photo.url) && isFiniteNumber(photo.position) &&
+      Number.isInteger(photo.position) && photo.position >= 0 && typeof photo.isCover === 'boolean')
+  )
   return (
     isString(value.id) && value.id.length > 0 &&
     isString(value.propertyCode) && isString(value.condoName) &&
     isFiniteNumber(value.price) && isFiniteNumber(value.bathrooms) &&
     isFiniteNumber(value.bedrooms) && isFiniteNumber(value.size) &&
     isString(value.ownerName) && isObjectOfStrings(value.contactChannels) &&
-    isRecord(value.details) && isIsoDate(value.createdAt) && isIsoDate(value.updatedAt)
+    isRecord(value.details) && isIsoDate(value.createdAt) && isIsoDate(value.updatedAt) && photosAreValid
   )
+}
+
+function withPhotos(listing: CondoListing): CondoListing {
+  return { ...listing, photos: listing.photos ?? [] }
 }
 
 function parseListResponse(value: unknown): CondoListResponse {
@@ -55,12 +64,12 @@ function parseListResponse(value: unknown): CondoListResponse {
   ) {
     throw new ApiError('The listings pagination response has an invalid shape.')
   }
-  return { data: value.data, total: value.total, limit: value.limit, offset: value.offset }
+  return { data: value.data.map((listing) => withPhotos(listing)), total: value.total, limit: value.limit, offset: value.offset }
 }
 
 function parseListingResponse(value: unknown): CondoListing {
   if (!isCondoListing(value)) throw new ApiError('The listing response has an invalid shape.')
-  return value
+  return withPhotos(value)
 }
 
 function parseMarketingTemplateResponse(value: unknown): MarketingTemplateResponse {

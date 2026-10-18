@@ -12,7 +12,10 @@ Then run `docker compose up --build -d`. Open
 Nginx service sends `/api/` and `/database/health` to Nest and other paths to
 the frontend Nginx service. The frontend uses the same-origin `/api` URL.
 
-Postgres data is stored in the `postgres_data` Docker volume. Nest waits for
+Postgres data is stored in the `postgres_data` Docker volume. Uploaded condo
+photos are stored in the separate `condo_photos` Docker volume mounted at
+`/var/lib/condo-photos` in the backend container. Both volumes survive backend
+container replacement. Nest waits for
 Postgres to become healthy, runs pending TypeORM migrations, and then starts.
 Only the reverse proxy publishes a host port. Changes to `POSTGRES_DB`,
 `POSTGRES_USER`, or `POSTGRES_PASSWORD` after the volume is initialized do not

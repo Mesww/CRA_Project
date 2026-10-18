@@ -10,21 +10,29 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
   UnauthorizedException,
+  Res,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { StaffGuard, OptionalSessionGuard } from '../auth/session.guard.js';
 import type { AuthenticatedRequest } from '../auth/auth.types.js';
 import { CondoService } from './condo.service.js';
 import { PostTemplateService } from './post-template.service.js';
+import { CondoPhotoService, type UploadedImage } from './condo-photo.service.js';
 
 @Controller('api/condo')
 export class CondoController {
   constructor(
     private readonly condoService: CondoService,
     private readonly postTemplateService: PostTemplateService,
+    private readonly condoPhotoService: CondoPhotoService,
   ) {}
 
   @Get('post-templates')
@@ -66,13 +74,13 @@ export class CondoController {
 
   @Post()
   @UseGuards(StaffGuard)
-  create(@Body() body: unknown) {
-    return this.condoService.create(body);
+  async create(@Body() body: unknown) {
+    return this.condoPhotoService.hydrateOne(await this.condoService.create(body));
   }
 
   @Get()
   @UseGuards(OptionalSessionGuard)
-  findAll(@Query() query: Record<string, unknown>, @Req() request: AuthenticatedRequest) {
+  async findAll(@Query() query: Record<string, unknown>, @Req() request: AuthenticatedRequest) {
     const scope = query.scope;
     if (scope !== undefined && scope !== 'staff') {
       throw new BadRequestException('scope must be staff');
@@ -85,7 +93,8 @@ export class CondoController {
     }
     const filters = { ...query };
     delete filters.scope;
-    return this.condoService.findAll(filters, staff);
+    const result = await this.condoService.findAll(filters, staff);
+    return { ...result, data: await this.condoPhotoService.hydrate(result.data) };
   }
 
   @Get(':id/marketing-template')
@@ -96,7 +105,7 @@ export class CondoController {
 
   @Get(':id')
   @UseGuards(OptionalSessionGuard)
-  findOne(
+  async findOne(
     @Param('id') id: string,
     @Query('scope') scope: unknown,
     @Req() request: AuthenticatedRequest,
@@ -107,13 +116,58 @@ export class CondoController {
     const staff = scope === 'staff';
     if (staff && !request.principal) throw new UnauthorizedException();
     if (staff && request.principal?.mustChangePassword) throw new ForbiddenException('Password change required');
-    return this.condoService.findOne(id, staff);
+    return this.condoPhotoService.hydrateOne(await this.condoService.findOne(id, staff));
   }
 
   @Patch(':id')
   @UseGuards(StaffGuard)
-  update(@Param('id') id: string, @Body() body: unknown) {
-    return this.condoService.update(id, body);
+  async update(@Param('id') id: string, @Body() body: unknown) {
+    return this.condoPhotoService.hydrateOne(await this.condoService.update(id, body));
+  }
+
+  @Post(':id/photos')
+  @UseGuards(StaffGuard)
+  @UseInterceptors(FileInterceptor('photo', { limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 0, parts: 1 } }))
+  addPhoto(@Param('id') id: string, @UploadedFile() file: UploadedImage) {
+    return this.condoPhotoService.add(id, file);
+  }
+
+  @Put(':id/photos/:photoId')
+  @UseGuards(StaffGuard)
+  @UseInterceptors(FileInterceptor('photo', { limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 0, parts: 1 } }))
+  replacePhoto(@Param('id') id: string, @Param('photoId') photoId: string, @UploadedFile() file: UploadedImage) {
+    return this.condoPhotoService.replace(id, photoId, file);
+  }
+
+  @Patch(':id/photos/order')
+  @UseGuards(StaffGuard)
+  reorderPhotos(@Param('id') id: string, @Body() body: unknown) {
+    const photoIds = typeof body === 'object' && body !== null && 'photoIds' in body ? (body as { photoIds: unknown }).photoIds : undefined;
+    return this.condoPhotoService.reorder(id, photoIds);
+  }
+
+  @Patch(':id/photos/:photoId/cover')
+  @UseGuards(StaffGuard)
+  setCover(@Param('id') id: string, @Param('photoId') photoId: string) {
+    return this.condoPhotoService.setCover(id, photoId);
+  }
+
+  @Delete(':id/photos/:photoId')
+  @UseGuards(StaffGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async removePhoto(@Param('id') id: string, @Param('photoId') photoId: string): Promise<void> {
+    await this.condoPhotoService.remove(id, photoId);
+  }
+
+  @Get(':id/photos/:photoId/file')
+  @UseGuards(OptionalSessionGuard)
+  async getPhotoFile(@Param('id') id: string, @Param('photoId') photoId: string, @Req() request: AuthenticatedRequest, @Res() response: Response): Promise<void> {
+    const staff = !!request.principal && !request.principal.mustChangePassword;
+    const photo = await this.condoPhotoService.read(id, photoId, staff);
+    response.setHeader('Content-Type', photo.mimeType);
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.send(photo.bytes);
   }
 
   @Delete(':id')

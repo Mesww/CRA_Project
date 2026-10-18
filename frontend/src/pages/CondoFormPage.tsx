@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   Alert, Box, Button, Card, CardContent, Checkbox, Container, FormControlLabel, Grid, Stack, TextField, Typography,
   FormControl, InputLabel, MenuItem, Select,
@@ -10,6 +10,7 @@ import { ApiError } from '../api/types'
 import { AppShell } from '../components/AppShell'
 import { ErrorState, LoadingState } from '../components/NoticeState'
 import { useAuth } from '../auth/AuthContext'
+import { CondoPhotoManager } from '../components/CondoPhotoManager'
 
 type Draft = {
   propertyCode: string; condoName: string; ownerName: string; price: string; bathrooms: string; bedrooms: string; size: string
@@ -35,14 +36,18 @@ export function CondoFormPage() {
   const { id } = useParams<{ id: string }>()
   const editing = Boolean(id)
   const navigate = useNavigate()
+  const location = useLocation()
   const { user } = useAuth()
   const [status, setStatus] = useState<'draft' | 'published' | 'archived'>('draft')
+  const [savedListing, setSavedListing] = useState<CondoListing | null>(null)
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [loading, setLoading] = useState(editing)
   const [loadError, setLoadError] = useState<ApiError | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [validationError, setValidationError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const successMessage = typeof (location.state as { successMessage?: unknown } | null)?.successMessage === 'string'
+    ? (location.state as { successMessage: string }).successMessage : null
 
   useEffect(() => {
     const controller = new AbortController()
@@ -58,7 +63,7 @@ export function CondoFormPage() {
       setLoading(true)
       try {
         const listing = await fetchCondo(id, controller.signal, true)
-        if (!controller.signal.aborted) { setDraft(draftFromListing(listing)); setStatus(listing.status ?? 'published') }
+        if (!controller.signal.aborted) { setDraft(draftFromListing(listing)); setStatus(listing.status ?? 'published'); setSavedListing(listing) }
       } catch (caught) {
         if (!isAbortError(caught) && !controller.signal.aborted) {
           setLoadError(caught instanceof ApiError ? caught : new ApiError('Unable to load this listing.'))
@@ -93,8 +98,10 @@ export function CondoFormPage() {
     setSubmitting(true)
     try {
       const saved = editing ? await updateCondo(id!, payload as CondoUpdateInput) : await createCondo(payload as CondoCreateInput)
+      setSavedListing(saved)
       const message = editing ? 'Condo listing updated successfully.' : 'Condo listing created successfully.'
-      navigate(`/condos/${encodeURIComponent(saved.id)}`, { state: { successMessage: message } })
+      if (editing) navigate(`/condos/${encodeURIComponent(saved.id)}`, { state: { successMessage: message } })
+      else navigate(`/condos/${encodeURIComponent(saved.id)}/edit`, { replace: true, state: { successMessage: 'Listing saved. You can now add photos.' } })
     } catch (caught) { setSubmitError(caught instanceof ApiError ? caught.message : 'Unable to save this listing.') } finally { setSubmitting(false) }
   }
 
@@ -105,6 +112,7 @@ export function CondoFormPage() {
     <Button onClick={() => navigate(editing ? `/condos/${id}` : '/condos')} sx={{ mb: 2 }}>← {editing ? 'Cancel' : 'Back to listings'}</Button>
     <Stack spacing={0.75} sx={{ mb: 3 }}><Typography variant="overline" color="primary.main" sx={{ fontWeight: 700, letterSpacing: '0.12em' }}>{editing ? 'EDIT LISTING' : 'NEW LISTING'}</Typography><Typography variant="h3" component="h1" sx={{ fontSize: { xs: '2rem', sm: '3rem' }, letterSpacing: '-0.04em' }}>{editing ? 'Edit condo listing' : 'Add a condo listing'}</Typography><Typography color="text.secondary">Keep the listing information clear and up to date.</Typography></Stack>
     <Box component="form" onSubmit={submit}><Stack spacing={2.5}>
+      {successMessage ? <Alert severity="success" onClose={() => navigate(location.pathname, { replace: true, state: null })}>{successMessage}</Alert> : null}
       {validationError || submitError ? <Alert severity="error">{validationError ?? submitError}</Alert> : null}
       <Card><CardContent sx={{ p: { xs: 2, sm: 3 } }}><Typography variant="h6" gutterBottom>Core listing information</Typography><Grid container spacing={2}>
         {([['propertyCode', 'Property code'], ['condoName', 'Condo name'], ['ownerName', 'Owner name']] as const).map(([key, label]) => <Grid key={key} size={{ xs: 12, sm: 4 }}><TextField label={label} value={draft[key]} onChange={(e) => update(key, e.target.value)} fullWidth required /></Grid>)}
@@ -113,6 +121,7 @@ export function CondoFormPage() {
       <Card><CardContent sx={{ p: { xs: 2, sm: 3 } }}><Typography variant="h6" gutterBottom>Contact channels</Typography><Grid container spacing={2}>{contactKeys.map((key) => <Grid key={key} size={{ xs: 12, sm: 6 }}><TextField label={key[0].toUpperCase() + key.slice(1)} value={draft[key]} onChange={(e) => update(key, e.target.value)} fullWidth /></Grid>)}</Grid></CardContent></Card>
       <Card><CardContent sx={{ p: { xs: 2, sm: 3 } }}><Typography variant="h6" gutterBottom>Additional details</Typography><Grid container spacing={2}><Grid size={{ xs: 12, sm: 4 }}><TextField label="Floor" type="number" value={draft.floor} onChange={(e) => update('floor', e.target.value)} fullWidth slotProps={{ htmlInput: { step: 'any' } }} /></Grid><Grid size={{ xs: 12, sm: 8 }}><TextField label="View" value={draft.view} onChange={(e) => update('view', e.target.value)} fullWidth /></Grid><Grid size={12}><TextField label="Amenities" helperText="Separate amenities with commas" value={draft.amenities} onChange={(e) => update('amenities', e.target.value)} fullWidth /></Grid><Grid size={12}><FormControlLabel control={<Checkbox checked={draft.furnished} onChange={(e) => update('furnished', e.target.checked)} />} label="Furnished" /></Grid></Grid></CardContent></Card>
       {editing && user ? <FormControl fullWidth><InputLabel id="listing-status-label">Listing status</InputLabel><Select labelId="listing-status-label" label="Listing status" value={status} onChange={e => setStatus(e.target.value as typeof status)}><MenuItem value="draft">Draft</MenuItem><MenuItem value="published">Published</MenuItem><MenuItem value="archived">Archived</MenuItem></Select></FormControl> : null}
+      {editing && user && savedListing ? <CondoPhotoManager listing={savedListing} onListingChange={setSavedListing} /> : null}
       <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'flex-end' }}><Button type="button" onClick={() => navigate(editing ? `/condos/${id}` : '/condos')} disabled={submitting}>Cancel</Button><Button type="submit" variant="contained" disabled={submitting}>{submitting ? 'Saving…' : editing ? 'Save changes' : 'Create listing'}</Button></Stack>
     </Stack></Box>
   </Container></AppShell>

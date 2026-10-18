@@ -7,6 +7,7 @@ import { ApiError } from '../api/types'
 import { AppShell } from '../components/AppShell'
 import { ErrorState, LoadingState } from '../components/NoticeState'
 import { useAuth } from '../auth/AuthContext'
+import { CondoPhotoImage } from '../components/CondoPhotoImage'
 
 function formatPrice(value: number) {
   return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'THB', maximumFractionDigits: 0 }).format(value)
@@ -77,6 +78,7 @@ export function CondoDetailPage() {
                 <Grid key={label} size={{ xs: 6, sm: 3 }}><Card sx={{ height: '100%' }}><CardContent><Typography variant="caption" color="text.secondary">{label}</Typography><Typography variant="h6" sx={{ mt: 0.5 }}>{value}</Typography></CardContent></Card></Grid>
               ))}
             </Grid>
+            {listing.photos?.length ? <Box component="section" aria-label="Condo photos"><Typography variant="h5" sx={{ mb: 1.5 }}>Photos</Typography><Grid container spacing={1.5}>{listing.photos.map((photo, index) => <Grid key={photo.id} size={{ xs: 12, sm: index === 0 ? 12 : 6, md: index === 0 ? 8 : 4 }}><CondoPhotoImage url={photo.url} alt={`${listing.condoName} photo ${index + 1}`} sx={{ width: '100%', aspectRatio: index === 0 ? '16 / 9' : '4 / 3', borderRadius: 1 }} /></Grid>)}</Grid></Box> : null}
             <Card><CardContent sx={{ p: { xs: 2, sm: 3 } }}><Typography variant="h6" gutterBottom>Contact channels</Typography><Divider sx={{ mb: 2 }} />{Object.keys(listing.contactChannels).length ? <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>{Object.entries(listing.contactChannels).map(([channel, value]) => <Chip key={channel} label={`${channel}: ${value}`} variant="outlined" />)}</Stack> : <Typography color="text.secondary">No contact channels provided.</Typography>}</CardContent></Card>
             <Card><CardContent sx={{ p: { xs: 2, sm: 3 } }}><Typography variant="h6" gutterBottom>Additional details</Typography><Divider sx={{ mb: 2 }} />{Object.keys(listing.details).length ? <Stack spacing={1.5}>{Object.entries(listing.details).map(([key, value]) => <Box key={key} sx={{ display: 'flex', gap: 2, justifyContent: 'space-between', borderBottom: '1px solid', borderColor: 'divider', pb: 1 }}><Typography sx={{ fontWeight: 600 }}>{key}</Typography><Typography color="text.secondary" sx={{ textAlign: 'right', overflowWrap: 'anywhere' }}>{displayValue(value)}</Typography></Box>)}</Stack> : <Typography color="text.secondary">No additional details provided.</Typography>}</CardContent></Card>
             <Typography variant="caption" color="text.secondary">Added {formatDate(listing.createdAt)} · Updated {formatDate(listing.updatedAt)}</Typography>

@@ -40,6 +40,8 @@ const SORT_FIELDS = new Set([
   'bedrooms',
   'size',
   'ownerName',
+  'status',
+  'createdAt',
 ]);
 
 const QUERY_FIELDS = new Set([
@@ -63,6 +65,7 @@ const QUERY_FIELDS = new Set([
   'limit',
   'offset',
   'status',
+  'columnFilters',
 ]);
 
 const RANGE_FIELDS = [
@@ -105,11 +108,18 @@ export interface CondoListQuery {
   limit: number;
   offset: number;
   status?: CondoListing['status'];
+  columnFilters: ColumnFilter[];
 }
 
 interface Range {
   min?: number;
   max?: number;
+}
+
+interface ColumnFilter {
+  field: string;
+  operator: string;
+  value: string | number;
 }
 
 interface QueryBuilderFactory {
@@ -143,7 +153,7 @@ export class CondoService {
     limit: number;
     offset: number;
   }> {
-    const parsed = await this.parseListQuery(query);
+    const parsed = await this.parseListQuery(query, staff);
     const qb = this.listings.createQueryBuilder('listing');
 
     if (staff) {
@@ -199,9 +209,13 @@ export class CondoService {
         details: JSON.stringify(parsed.details),
       });
     }
+    parsed.columnFilters.forEach((filter, index) => {
+      applyColumnFilter(qb, filter, index);
+    });
 
+    qb.orderBy(`listing.${parsed.sortBy}`, parsed.sortOrder);
+    if (parsed.sortBy !== 'id') qb.addOrderBy('listing.id', 'DESC');
     const [data, total] = await qb
-      .orderBy(`listing.${parsed.sortBy}`, parsed.sortOrder)
       .skip(parsed.offset)
       .take(parsed.limit)
       .getManyAndCount();
@@ -262,6 +276,7 @@ export class CondoService {
 
   private async parseListQuery(
     query: Record<string, unknown>,
+    staff: boolean,
   ): Promise<CondoListQuery> {
     assertPlainObject(query, 'query');
     for (const key of Object.keys(query)) {
@@ -299,6 +314,7 @@ export class CondoService {
       }
       status = value;
     }
+    const columnFilters = parseColumnFilters(query.columnFilters, staff);
 
     return {
       id,
@@ -314,6 +330,7 @@ export class CondoService {
       limit,
       offset,
       status,
+      columnFilters,
     };
   }
 
@@ -335,6 +352,132 @@ export class CondoService {
     if (!result.success) throw validationError('details', result.error.message);
     return result.data as CondoDetails;
   }
+}
+
+const COLUMN_FIELDS = new Set([
+  'id', 'propertyCode', 'condoName', 'price', 'bedrooms', 'bathrooms',
+  'size', 'ownerName', 'createdAt', 'status',
+]);
+const TEXT_COLUMN_FIELDS = new Set(['propertyCode', 'condoName', 'ownerName']);
+const NUMBER_COLUMN_FIELDS = new Set(['price', 'bedrooms', 'bathrooms', 'size']);
+
+function parseColumnFilters(value: unknown, staff: boolean): ColumnFilter[] {
+  if (value === undefined) return [];
+  const text = queryValue(value, 'columnFilters')!;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new BadRequestException('columnFilters must be valid JSON');
+  }
+  if (!Array.isArray(raw)) throw new BadRequestException('columnFilters must be a JSON array');
+  if (raw.length > 20) throw new BadRequestException('columnFilters must contain at most 20 filters');
+  return raw.map((entry, index) => {
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new BadRequestException(`columnFilters[${index}] must be an object`);
+    }
+    const keys = Object.keys(entry);
+    if (keys.length !== 3 || !['field', 'operator', 'value'].every((key) => key in entry)) {
+      throw new BadRequestException(`columnFilters[${index}] must contain field, operator, and value`);
+    }
+    const { field, operator, value: rawValue } = entry as Record<string, unknown>;
+    if (typeof field !== 'string' || !COLUMN_FIELDS.has(field)) {
+      throw new BadRequestException(`columnFilters[${index}].field is not filterable`);
+    }
+    if (field === 'status' && !staff) {
+      throw new BadRequestException('status column filters require scope=staff');
+    }
+    if (typeof operator !== 'string') {
+      throw new BadRequestException(`columnFilters[${index}].operator is invalid for ${field}`);
+    }
+    if (field === 'id') {
+      if (operator !== 'equals') throw new BadRequestException('id supports only the equals operator');
+      if (typeof rawValue !== 'string' || !isPostgresBigintId(rawValue)) {
+        throw new BadRequestException('columnFilters id value must be a positive decimal integer');
+      }
+      return { field, operator, value: rawValue };
+    }
+    if (TEXT_COLUMN_FIELDS.has(field)) {
+      if (!['contains', 'equals', 'startsWith', 'endsWith'].includes(operator)) {
+        throw new BadRequestException(`${field} has an unsupported text operator`);
+      }
+      if (typeof rawValue !== 'string' || rawValue.trim().length === 0) {
+        throw new BadRequestException(`columnFilters ${field} value must be a nonblank string`);
+      }
+      return { field, operator, value: rawValue };
+    }
+    if (NUMBER_COLUMN_FIELDS.has(field)) {
+      if (!['=', '!=', '>', '>=', '<', '<='].includes(operator)) {
+        throw new BadRequestException(`${field} has an unsupported numeric operator`);
+      }
+      const minimum = field === 'size' ? 1 : 0;
+      if (typeof rawValue !== 'string' || !/^\d+$/.test(rawValue)) {
+        throw new BadRequestException(`columnFilters ${field} value must be a decimal integer`);
+      }
+      const numeric = Number(rawValue);
+      if (!Number.isSafeInteger(numeric) || numeric < minimum || numeric > POSTGRES_INTEGER_MAX) {
+        throw new BadRequestException(`columnFilters ${field} value must be from ${minimum} through ${POSTGRES_INTEGER_MAX}`);
+      }
+      return { field, operator, value: numeric };
+    }
+    if (field === 'createdAt') {
+      if (!['is', 'after', 'onOrAfter', 'before', 'onOrBefore'].includes(operator)) {
+        throw new BadRequestException('createdAt has an unsupported date operator');
+      }
+      if (typeof rawValue !== 'string' || !isRealCalendarDate(rawValue)) {
+        throw new BadRequestException('columnFilters createdAt value must be a real YYYY-MM-DD date');
+      }
+      return { field, operator, value: rawValue };
+    }
+    if (field === 'status') {
+      if (operator !== 'is') throw new BadRequestException('status supports only the is operator');
+      if (rawValue !== 'draft' && rawValue !== 'published' && rawValue !== 'archived') {
+        throw new BadRequestException('status value must be draft, published, or archived');
+      }
+      return { field, operator, value: rawValue };
+    }
+    throw new BadRequestException(`columnFilters[${index}] is invalid`);
+  });
+}
+
+function isRealCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  if (year < 1) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function applyColumnFilter(
+  qb: SelectQueryBuilder<CondoListing>,
+  filter: ColumnFilter,
+  index: number,
+): void {
+  const field = `listing.${filter.field}`;
+  const parameter = `columnFilter${index}`;
+  if (TEXT_COLUMN_FIELDS.has(filter.field)) {
+    const escaped = String(filter.value).replace(/[\\%_]/g, '\\$&');
+    const pattern = filter.operator === 'contains' ? `%${escaped}%`
+      : filter.operator === 'startsWith' ? `${escaped}%`
+        : filter.operator === 'endsWith' ? `%${escaped}` : escaped;
+    qb.andWhere(`${field} ILIKE :${parameter}`, { [parameter]: pattern });
+    return;
+  }
+  if (filter.field === 'createdAt') {
+    const midnight = `${filter.value}T00:00:00.000Z`;
+    const nextDay = new Date(Date.parse(midnight) + 86_400_000).toISOString();
+    const clauses: Record<string, string> = {
+      is: `${field} >= :${parameter} AND ${field} < :${parameter}End`,
+      after: `${field} >= :${parameter}End`,
+      onOrAfter: `${field} >= :${parameter}`,
+      before: `${field} < :${parameter}`,
+      onOrBefore: `${field} < :${parameter}End`,
+    };
+    qb.andWhere(clauses[filter.operator]!, { [parameter]: midnight, [`${parameter}End`]: nextDay });
+    return;
+  }
+  const operator = filter.field === 'id' ? '=' : filter.field === 'status' ? '=' : filter.operator;
+  qb.andWhere(`${field} ${operator} :${parameter}`, { [parameter]: filter.value });
 }
 
 function validateListingBody(body: unknown, partial: boolean): ListingInput {
