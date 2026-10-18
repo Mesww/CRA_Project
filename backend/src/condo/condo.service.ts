@@ -29,6 +29,9 @@ const LISTING_FIELDS = new Set([
   'contactChannels',
   'details',
   'status',
+  'latitude',
+  'longitude',
+  'googleMapsUrl',
 ]);
 
 const SORT_FIELDS = new Set([
@@ -91,6 +94,9 @@ type ListingInput = Partial<
     | 'contactChannels'
     | 'details'
     | 'status'
+    | 'latitude'
+    | 'longitude'
+    | 'googleMapsUrl'
   >
 >;
 
@@ -527,7 +533,61 @@ function validateListingBody(body: unknown, partial: boolean): ListingInput {
     }
     input.status = body.status;
   }
+  const hasLatitude = 'latitude' in body;
+  const hasLongitude = 'longitude' in body;
+  if (hasLatitude !== hasLongitude) {
+    throw new BadRequestException('latitude and longitude must be supplied together');
+  }
+  if (hasLatitude) {
+    const latitude = body.latitude;
+    const longitude = body.longitude;
+    if (partial && latitude === null && longitude === null) {
+      input.latitude = null;
+      input.longitude = null;
+    } else {
+      input.latitude = validateCoordinate(latitude, 'latitude', -90, 90);
+      input.longitude = validateCoordinate(longitude, 'longitude', -180, 180);
+    }
+  }
+  if ('googleMapsUrl' in body) {
+    if (body.googleMapsUrl === null && partial) {
+      input.googleMapsUrl = null;
+    } else {
+      input.googleMapsUrl = validateGoogleMapsUrl(body.googleMapsUrl);
+    }
+  }
   return input;
+}
+
+function validateCoordinate(value: unknown, field: string, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
+    throw new BadRequestException(`${field} must be a finite number from ${min} through ${max}`);
+  }
+  return value;
+}
+
+function validateGoogleMapsUrl(value: unknown): string {
+  const maxLength = 2048;
+  if (typeof value !== 'string' || value.length === 0 || value.length > maxLength || value.trim() !== value) {
+    throw new BadRequestException(`googleMapsUrl must be a nonblank HTTPS Google Maps URL of at most ${maxLength} characters`);
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new BadRequestException('googleMapsUrl must be a valid HTTPS Google Maps URL');
+  }
+  const host = parsed.hostname.toLowerCase();
+  const regularMapsHost = ['google.com', 'google.co.th'].some((domain) =>
+    host === domain || host === `maps.${domain}` || host === `www.${domain}`,
+  );
+  const allowed = parsed.protocol === 'https:' && !parsed.username && !parsed.password && (
+    (regularMapsHost && parsed.pathname.toLowerCase().startsWith('/maps')) ||
+    (host === 'maps.app.goo.gl' && parsed.pathname !== '/') ||
+    (host === 'goo.gl' && parsed.pathname.toLowerCase().startsWith('/maps'))
+  );
+  if (!allowed) throw new BadRequestException('googleMapsUrl must be a valid HTTPS Google Maps sharing URL');
+  return value;
 }
 
 function assertPlainObject(value: unknown, field: string): asserts value is Record<string, any> {

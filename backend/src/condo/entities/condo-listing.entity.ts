@@ -20,6 +20,10 @@ import type { ContactChannels, CondoDetails } from '../types/condo.types.js';
   "jsonb_typeof(contact_channels) = 'object'",
 )
 @Check('chk_condo_listings_details_object', "jsonb_typeof(details) = 'object'")
+@Check(
+  'chk_condo_listings_location_pair_range',
+  '(latitude IS NULL AND longitude IS NULL) OR (latitude IS NOT NULL AND longitude IS NOT NULL AND latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180)',
+)
 export class CondoListing {
   @PrimaryGeneratedColumn({ type: 'bigint', name: 'id' })
   id!: string;
@@ -57,6 +61,15 @@ export class CondoListing {
 
   @Column({ type: 'varchar', length: 20, default: 'draft' })
   status!: 'draft' | 'published' | 'archived';
+
+  @Column({ type: 'double precision', nullable: true })
+  latitude!: number | null;
+
+  @Column({ type: 'double precision', nullable: true })
+  longitude!: number | null;
+
+  @Column({ type: 'varchar', length: 2048, nullable: true, name: 'google_maps_url' })
+  googleMapsUrl!: string | null;
 
   @CreateDateColumn({
     type: 'timestamptz',

@@ -12,6 +12,7 @@ import { CreateAuthTables1760000000004 } from '../migrations/1760000000004-creat
 import { Moderator } from '../auth/entities/moderator.entity.js';
 import { AuthSession } from '../auth/entities/auth-session.entity.js';
 import { CreateCondoPhotos1760000000005 } from '../migrations/1760000000005-create-condo-photos.js';
+import { AddCondoLocation1760000000006 } from '../migrations/1760000000006-add-condo-location.js';
 import { validateEnvironment } from '../config/database.config.js';
 
 validateEnvironment(process.env);
@@ -31,6 +32,7 @@ const dataSource = new DataSource({
     ListingStatus1760000000003,
     CreateAuthTables1760000000004,
     CreateCondoPhotos1760000000005,
+    AddCondoLocation1760000000006,
   ],
   synchronize: false,
 });

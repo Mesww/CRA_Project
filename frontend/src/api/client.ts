@@ -9,6 +9,7 @@ import {
   type StaffUser, type PostTemplate, type ModeratorAccount,
 } from './types'
 import { serializeCondoQuery } from './query'
+import { isValidGoogleMapsUrl } from './googleMapsUrl'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 
@@ -34,6 +35,14 @@ function isIsoDate(value: unknown): value is string {
 
 function isCondoListing(value: unknown): value is CondoListing {
   if (!isRecord(value)) return false
+  const hasLatitude = 'latitude' in value
+  const hasLongitude = 'longitude' in value
+  const coordinatesAreValid = !hasLatitude && !hasLongitude ||
+    hasLatitude && hasLongitude && (
+      value.latitude === null && value.longitude === null ||
+      isFiniteNumber(value.latitude) && value.latitude >= -90 && value.latitude <= 90 &&
+      isFiniteNumber(value.longitude) && value.longitude >= -180 && value.longitude <= 180
+    )
   const photosAreValid = value.photos === undefined || (
     Array.isArray(value.photos) && value.photos.every((photo) => isRecord(photo) &&
       isString(photo.id) && isString(photo.url) && isFiniteNumber(photo.position) &&
@@ -45,7 +54,9 @@ function isCondoListing(value: unknown): value is CondoListing {
     isFiniteNumber(value.price) && isFiniteNumber(value.bathrooms) &&
     isFiniteNumber(value.bedrooms) && isFiniteNumber(value.size) &&
     isString(value.ownerName) && isObjectOfStrings(value.contactChannels) &&
-    isRecord(value.details) && isIsoDate(value.createdAt) && isIsoDate(value.updatedAt) && photosAreValid
+    isRecord(value.details) && isIsoDate(value.createdAt) && isIsoDate(value.updatedAt) && photosAreValid &&
+    coordinatesAreValid &&
+    (value.googleMapsUrl === undefined || value.googleMapsUrl === null || isValidGoogleMapsUrl(value.googleMapsUrl))
   )
 }
 

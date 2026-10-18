@@ -29,6 +29,10 @@ export interface CondoListing {
   updatedAt: string
   status?: 'draft' | 'published' | 'archived'
   photos: CondoPhoto[]
+  /** Location fields are optional for compatibility with older API responses. */
+  latitude?: number | null
+  longitude?: number | null
+  googleMapsUrl?: string | null
 }
 
 export type StaffRole = 'admin' | 'moderator'
@@ -81,6 +85,9 @@ export interface CreateCondoRequest {
   bedrooms?: number
   contactChannels?: ContactChannels
   details?: CondoDetails
+  latitude?: number
+  longitude?: number
+  googleMapsUrl?: string
 }
 
 export interface UpdateCondoRequest {
@@ -94,6 +101,9 @@ export interface UpdateCondoRequest {
   ownerName?: string
   contactChannels?: ContactChannels
   details?: CondoDetails
+  latitude?: number | null
+  longitude?: number | null
+  googleMapsUrl?: string | null
 }
 
 // Compatibility aliases used by the form layer.

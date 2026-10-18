@@ -6,6 +6,11 @@ templates, and (for admins) moderator accounts at `/staff`. Moderator password
 changes are available at `/staff/change-password`. Staff create and edit
 listings through `/condos/new` and `/condos/:id/edit`.
 
+Staff can enter a coordinate pair and a separate Google Maps sharing URL in
+the listing form. Coordinates show an interactive OpenStreetMap preview on
+the detail page; the saved sharing URL provides the Map link in list and
+detail views. Either value can be absent without hiding the listing.
+
 The frontend stores its bearer token in tab-scoped `sessionStorage`. Backend
 route permissions remain authoritative. See [authorization and API](../docs/authorization.md).
 

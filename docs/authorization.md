@@ -79,6 +79,25 @@ to published, and retains draft as the default for new rows. Migration
 the existing startup or `bun run migration:run` workflow; no production data
 reset is required.
 
+## Listing location
+
+Listing responses include `latitude`, `longitude`, and `googleMapsUrl` as
+separate nullable fields. Migration `1760000000006` adds the nullable columns;
+existing listings therefore remain valid without location data. Staff can edit
+all three values in the condo form. The public detail page shows an interactive
+OpenStreetMap preview with a marker when both coordinates are present. The
+list and detail pages show a Map link only when `googleMapsUrl` is present.
+That link uses the saved Google Maps sharing URL; it is never generated from
+the coordinates.
+
+`POST /api/condo` may omit location fields. If coordinates are supplied, both
+must be finite numbers: latitude from -90 through 90 and longitude from -180
+through 180. `PATCH /api/condo/:id` may omit the pair to preserve it, supply
+both numbers to update it, or supply both as `null` to clear it. The Google
+Maps URL is independent: omit it to preserve the current value on PATCH, set
+it to a valid HTTPS Google Maps sharing URL, or send `null` on PATCH to clear
+it. Invalid or partial coordinate pairs and unsupported URLs return 400.
+
 ## Listing photos
 
 Listing responses include `photos`, an array ordered by `position`. Each item

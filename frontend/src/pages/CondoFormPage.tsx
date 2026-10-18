@@ -11,13 +11,15 @@ import { AppShell } from '../components/AppShell'
 import { ErrorState, LoadingState } from '../components/NoticeState'
 import { useAuth } from '../auth/AuthContext'
 import { CondoPhotoManager } from '../components/CondoPhotoManager'
+import { isValidGoogleMapsUrl } from '../api/googleMapsUrl'
 
 type Draft = {
   propertyCode: string; condoName: string; ownerName: string; price: string; bathrooms: string; bedrooms: string; size: string
   phone: string; line: string; email: string; facebook: string; floor: string; furnished: boolean; amenities: string; view: string
+  latitude: string; longitude: string; googleMapsUrl: string
 }
 
-const emptyDraft: Draft = { propertyCode: '', condoName: '', ownerName: '', price: '', bathrooms: '1', bedrooms: '1', size: '', phone: '', line: '', email: '', facebook: '', floor: '', furnished: false, amenities: '', view: '' }
+const emptyDraft: Draft = { propertyCode: '', condoName: '', ownerName: '', price: '', bathrooms: '1', bedrooms: '1', size: '', phone: '', line: '', email: '', facebook: '', floor: '', furnished: false, amenities: '', view: '', latitude: '', longitude: '', googleMapsUrl: '' }
 const contactKeys = ['phone', 'line', 'email', 'facebook'] as const
 
 function draftFromListing(listing: CondoListing): Draft {
@@ -28,6 +30,7 @@ function draftFromListing(listing: CondoListing): Draft {
     phone: listing.contactChannels.phone ?? '', line: listing.contactChannels.line ?? '', email: listing.contactChannels.email ?? '', facebook: listing.contactChannels.facebook ?? '',
     floor: details.floor === undefined ? '' : String(details.floor), furnished: details.furnished === true,
     amenities: details.amenities?.join(', ') ?? '', view: details.view ?? '',
+    latitude: listing.latitude == null ? '' : String(listing.latitude), longitude: listing.longitude == null ? '' : String(listing.longitude), googleMapsUrl: listing.googleMapsUrl ?? '',
   }
 }
 
@@ -81,6 +84,11 @@ export function CondoFormPage() {
     if (integer(draft.price) === undefined || integer(draft.bathrooms) === undefined || integer(draft.bedrooms) === undefined) return 'Price, bathrooms, and bedrooms must be whole numbers of 0 or more.'
     if (integer(draft.size) === undefined || Number(draft.size) < 1) return 'Size must be a whole number of at least 1.'
     if (draft.floor.trim() && !Number.isFinite(Number(draft.floor))) return 'Floor must be a number.'
+    const hasLatitude = draft.latitude.trim() !== '', hasLongitude = draft.longitude.trim() !== ''
+    if (hasLatitude !== hasLongitude) return 'Enter both latitude and longitude.'
+    if (hasLatitude && (!Number.isFinite(Number(draft.latitude)) || Number(draft.latitude) < -90 || Number(draft.latitude) > 90)) return 'Latitude must be between -90 and 90.'
+    if (hasLongitude && (!Number.isFinite(Number(draft.longitude)) || Number(draft.longitude) < -180 || Number(draft.longitude) > 180)) return 'Longitude must be between -180 and 180.'
+    if (draft.googleMapsUrl.trim() && !isValidGoogleMapsUrl(draft.googleMapsUrl.trim())) return 'Enter a valid HTTPS Google Maps sharing URL.'
     return null
   }, [draft])
 
@@ -94,7 +102,8 @@ export function CondoFormPage() {
     const amenities = draft.amenities.split(',').map((item) => item.trim()).filter(Boolean)
     if (amenities.length) details.amenities = amenities
     if (draft.view.trim()) details.view = draft.view.trim()
-    const payload = { propertyCode: draft.propertyCode.trim(), condoName: draft.condoName.trim(), ownerName: draft.ownerName.trim(), price: integer(draft.price)!, bathrooms: integer(draft.bathrooms)!, bedrooms: integer(draft.bedrooms)!, size: integer(draft.size)!, ...(editing ? { contactChannels: contacts, details, status } : { ...(Object.keys(contacts).length ? { contactChannels: contacts } : {}), ...(Object.keys(details).length ? { details } : {}) }) }
+    const locationFields = { latitude: draft.latitude.trim() ? Number(draft.latitude) : null, longitude: draft.longitude.trim() ? Number(draft.longitude) : null, googleMapsUrl: draft.googleMapsUrl.trim() || null }
+    const payload = { propertyCode: draft.propertyCode.trim(), condoName: draft.condoName.trim(), ownerName: draft.ownerName.trim(), price: integer(draft.price)!, bathrooms: integer(draft.bathrooms)!, bedrooms: integer(draft.bedrooms)!, size: integer(draft.size)!, ...(editing ? { contactChannels: contacts, details, status, ...locationFields } : { ...(Object.keys(contacts).length ? { contactChannels: contacts } : {}), ...(Object.keys(details).length ? { details } : {}), ...(locationFields.latitude !== null ? { latitude: locationFields.latitude, longitude: locationFields.longitude } : {}), ...(locationFields.googleMapsUrl ? { googleMapsUrl: locationFields.googleMapsUrl } : {}) }) }
     setSubmitting(true)
     try {
       const saved = editing ? await updateCondo(id!, payload as CondoUpdateInput) : await createCondo(payload as CondoCreateInput)
@@ -120,6 +129,7 @@ export function CondoFormPage() {
       </Grid></CardContent></Card>
       <Card><CardContent sx={{ p: { xs: 2, sm: 3 } }}><Typography variant="h6" gutterBottom>Contact channels</Typography><Grid container spacing={2}>{contactKeys.map((key) => <Grid key={key} size={{ xs: 12, sm: 6 }}><TextField label={key[0].toUpperCase() + key.slice(1)} value={draft[key]} onChange={(e) => update(key, e.target.value)} fullWidth /></Grid>)}</Grid></CardContent></Card>
       <Card><CardContent sx={{ p: { xs: 2, sm: 3 } }}><Typography variant="h6" gutterBottom>Additional details</Typography><Grid container spacing={2}><Grid size={{ xs: 12, sm: 4 }}><TextField label="Floor" type="number" value={draft.floor} onChange={(e) => update('floor', e.target.value)} fullWidth slotProps={{ htmlInput: { step: 'any' } }} /></Grid><Grid size={{ xs: 12, sm: 8 }}><TextField label="View" value={draft.view} onChange={(e) => update('view', e.target.value)} fullWidth /></Grid><Grid size={12}><TextField label="Amenities" helperText="Separate amenities with commas" value={draft.amenities} onChange={(e) => update('amenities', e.target.value)} fullWidth /></Grid><Grid size={12}><FormControlLabel control={<Checkbox checked={draft.furnished} onChange={(e) => update('furnished', e.target.checked)} />} label="Furnished" /></Grid></Grid></CardContent></Card>
+      <Card><CardContent sx={{ p: { xs: 2, sm: 3 } }}><Typography variant="h6" gutterBottom>Location</Typography><Grid container spacing={2}><Grid size={{ xs: 12, sm: 6 }}><TextField label="Latitude" type="number" value={draft.latitude} onChange={(e) => update('latitude', e.target.value)} fullWidth slotProps={{ htmlInput: { min: -90, max: 90, step: 'any' } }} /></Grid><Grid size={{ xs: 12, sm: 6 }}><TextField label="Longitude" type="number" value={draft.longitude} onChange={(e) => update('longitude', e.target.value)} fullWidth slotProps={{ htmlInput: { min: -180, max: 180, step: 'any' } }} /></Grid><Grid size={12}><TextField label="Google Maps sharing URL" type="url" value={draft.googleMapsUrl} onChange={(e) => update('googleMapsUrl', e.target.value)} fullWidth helperText="Paste the Google Maps listing or sharing link." /></Grid></Grid></CardContent></Card>
       {editing && user ? <FormControl fullWidth><InputLabel id="listing-status-label">Listing status</InputLabel><Select labelId="listing-status-label" label="Listing status" value={status} onChange={e => setStatus(e.target.value as typeof status)}><MenuItem value="draft">Draft</MenuItem><MenuItem value="published">Published</MenuItem><MenuItem value="archived">Archived</MenuItem></Select></FormControl> : null}
       {editing && user && savedListing ? <CondoPhotoManager listing={savedListing} onListingChange={setSavedListing} /> : null}
       <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'flex-end' }}><Button type="button" onClick={() => navigate(editing ? `/condos/${id}` : '/condos')} disabled={submitting}>Cancel</Button><Button type="submit" variant="contained" disabled={submitting}>{submitting ? 'Saving…' : editing ? 'Save changes' : 'Create listing'}</Button></Stack>

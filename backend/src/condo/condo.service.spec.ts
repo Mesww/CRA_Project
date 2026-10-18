@@ -88,6 +88,67 @@ describe('CondoService', () => {
     ).rejects.toMatchObject({ status: 400 });
   });
 
+  it('accepts optional coordinate pairs and independent Google Maps URLs', async () => {
+    const { service, repository } = makeService();
+    const body = {
+      ...validBody,
+      latitude: 13.7563,
+      longitude: 100.5018,
+      googleMapsUrl: 'https://maps.app.goo.gl/example',
+    };
+    await service.create(body);
+    expect(repository.create).toHaveBeenCalledWith(body);
+
+    const urlOnly = { ...validBody, googleMapsUrl: 'https://www.google.com/maps/place/Example' };
+    await service.create(urlOnly);
+    expect(repository.create).toHaveBeenLastCalledWith(urlOnly);
+  });
+
+  it('requires coordinates as a valid pair on create and patch', async () => {
+    const { service } = makeService();
+    for (const coordinates of [
+      { latitude: 10 },
+      { longitude: 20 },
+      { latitude: null, longitude: 20 },
+      { latitude: 91, longitude: 20 },
+      { latitude: 10, longitude: -181 },
+      { latitude: Number.NaN, longitude: 20 },
+    ]) {
+      await expect(service.create({ ...validBody, ...coordinates })).rejects.toMatchObject({ status: 400 });
+      await expect(service.update('1', coordinates)).rejects.toMatchObject({ status: 400 });
+    }
+  });
+
+  it('preserves omitted coordinates and permits clearing the pair', async () => {
+    const { service, repository } = makeService();
+    const listing = { ...validBody, id: '1', latitude: 13, longitude: 100 } as CondoListing;
+    repository.findOneBy.mockResolvedValue(listing);
+    await service.update('1', { condoName: 'New name' });
+    expect(listing.latitude).toBe(13);
+    expect(listing.longitude).toBe(100);
+
+    await service.update('1', { latitude: null, longitude: null });
+    expect(listing.latitude).toBeNull();
+    expect(listing.longitude).toBeNull();
+  });
+
+  it('validates the Google Maps URL independently and permits clearing it', async () => {
+    const { service, repository } = makeService();
+    for (const googleMapsUrl of [
+      '', 'https://example.com/maps', 'http://google.com/maps',
+      'https://google.com.evil.example/maps', 'https://google.com/',
+    ]) {
+      await expect(service.create({ ...validBody, googleMapsUrl })).rejects.toMatchObject({ status: 400 });
+    }
+    const listing = { ...validBody, id: '1', googleMapsUrl: 'https://maps.google.com/maps?q=condo' } as CondoListing;
+    repository.findOneBy.mockResolvedValue(listing);
+    await service.update('1', { googleMapsUrl: null });
+    expect(listing.googleMapsUrl).toBeNull();
+    await service.update('1', { googleMapsUrl: 'https://www.google.co.th/maps/place/Condo' });
+    expect(listing.googleMapsUrl).toBe('https://www.google.co.th/maps/place/Condo');
+    expect(listing.latitude).toBeUndefined();
+  });
+
   it('rejects numeric values outside PostgreSQL integer columns', async () => {
     const { service } = makeService();
 

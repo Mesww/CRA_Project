@@ -193,6 +193,35 @@ describe('AppController (e2e)', () => {
       .expect(409);
   });
 
+  it('/api/condo keeps coordinates and the Google Maps URL independent', async () => {
+    const body = {
+      propertyCode: 'C-LOCATION', condoName: 'Location Place', price: 100,
+      size: 30, ownerName: 'Owner', latitude: 13.7563, longitude: 100.5018,
+      googleMapsUrl: 'https://maps.app.goo.gl/condo-listing',
+    };
+    await request(app.getHttpServer()).post('/api/condo')
+      .set('Authorization', 'Bearer mod-test').send(body).expect(201)
+      .expect((response) => {
+        expect(response.body).toMatchObject({
+          latitude: body.latitude, longitude: body.longitude,
+          googleMapsUrl: body.googleMapsUrl,
+        });
+      });
+    await request(app.getHttpServer()).post('/api/condo')
+      .set('Authorization', 'Bearer mod-test')
+      .send({ ...body, longitude: undefined }).expect(400);
+
+    condoListings.findOneBy.mockResolvedValueOnce({ id: '1', ...body });
+    await request(app.getHttpServer()).patch('/api/condo/1')
+      .set('Authorization', 'Bearer mod-test')
+      .send({ latitude: null, longitude: null }).expect(200)
+      .expect((response) => {
+        expect(response.body).toMatchObject({
+          latitude: null, longitude: null, googleMapsUrl: body.googleMapsUrl,
+        });
+      });
+  });
+
   it('hides draft details from visitors but includes owner contact for staff', async () => {
     const draft = {
       id: '10', propertyCode: 'C-010', condoName: 'Rama Place', price: 100,
